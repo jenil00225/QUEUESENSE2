@@ -1,0 +1,43 @@
+<%@ Master Language="C#" AutoEventWireup="true" CodeBehind="Site.Master.cs" Inherits="QueueSense.SiteMaster" %>
+<!DOCTYPE html>
+<html lang="en">
+<head runat="server">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            primary: { DEFAULT: '#2563EB', hover: '#1D4ED8', light: '#EFF6FF' },
+            secondary: { DEFAULT: '#14B8A6', hover: '#0D9488', light: '#F0FDFA' }
+          }
+        }
+      }
+    }
+  </script>
+  <!-- Custom Design System Styles -->
+  <link rel="stylesheet" href="assets/css/styles.css?v=2">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <%-- Page-specific head content (title, extra styles, etc.) --%>
+  <asp:ContentPlaceHolder ID="HeadContent" runat="server" />
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <div id="navbar-placeholder" data-active="<%= ActivePage %>" data-root="" data-user="<%= Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "") %>" data-role="<%= Session["role"] != null ? Session["role"].ToString() : "user" %>"></div>
+
+  <asp:ContentPlaceHolder ID="MainContent" runat="server" />
+
+  <div id="footer-placeholder" data-root=""></div>
+
+  <script src="assets/js/components.js?v=11"></script>
+  <script src="assets/js/app.js?v=4"></script>
+
+  <asp:ContentPlaceHolder ID="ScriptContent" runat="server" />
+
+</body>
+</html>

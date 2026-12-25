@@ -1,0 +1,344 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProductVersion>
+    </ProductVersion>
+    <SchemaVersion>2.0</SchemaVersion>
+    <ProjectGuid>{89F71B8A-7057-4F68-BA1C-E763D8BDD93E}</ProjectGuid>
+    <ProjectTypeGuids>{349c5851-65df-11da-9384-00065b846f21};{fae04ec0-301f-11d3-bf4b-00c04f79efbc}</ProjectTypeGuids>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>QueueSense</RootNamespace>
+    <AssemblyName>QueueSense</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <UseIISExpress>true</UseIISExpress>
+    <Use64BitIISExpress />
+    <IISExpressSSLPort />
+    <IISExpressAnonymousAuthentication />
+    <IISExpressWindowsAuthentication />
+    <IISExpressUseClassicPipelineMode />
+    <UseGlobalApplicationHostFile />
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="CrystalDecisions.CrystalReports.Engine, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="CrystalDecisions.ReportSource, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="CrystalDecisions.Shared, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="CrystalDecisions.Web, Version=13.0.4000.0, Culture=neutral, PublicKeyToken=692fbea5521e1304, processorArchitecture=MSIL">
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="System" />
+    <Reference Include="System.Data" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Web" />
+    <Reference Include="System.Xml" />
+    <Reference Include="System.Configuration" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="about.aspx" />
+    <Content Include="App_Data\QueueSense.mdf" />
+    <Content Include="App_Data\QueueSense_log.ldf">
+      <DependentUpon>QueueSense.mdf</DependentUpon>
+    </Content>
+    <Content Include="business-details.aspx" />
+    <Content Include="compare.aspx" />
+    <Content Include="explore.aspx" />
+    <Content Include="how-it-works.aspx" />
+    <Content Include="index.aspx" />
+    <Content Include="login.aspx" />
+    <Content Include="register.aspx" />
+    <Content Include="admin\businesses.aspx" />
+    <Content Include="admin\categories.aspx" />
+    <Content Include="admin\complaints.aspx" />
+    <Content Include="admin\dashboard.aspx" />
+    <Content Include="admin\queue-monitoring.aspx" />
+    <Content Include="admin\settings.aspx" />
+    <Content Include="admin\users.aspx" />
+    <Content Include="business\analytics.aspx" />
+    <Content Include="business\crowd-management.aspx" />
+    <Content Include="business\dashboard.aspx" />
+    <Content Include="business\profile.aspx" />
+    <Content Include="business\queue-management.aspx" />
+    <Content Include="business\reviews.aspx" />
+    <Content Include="business\services-counters.aspx" />
+    <Content Include="user\complaints.aspx" />
+    <Content Include="user\dashboard.aspx" />
+    <Content Include="user\favorites.aspx" />
+    <Content Include="user\history.aspx" />
+    <Content Include="user\my-queue.aspx" />
+    <Content Include="user\notifications.aspx" />
+    <Content Include="user\profile.aspx" />
+    <Content Include="user\reviews.aspx" />
+    <Content Include="assets\css\styles.css" />
+    <Content Include="assets\js\app.js" />
+    <Content Include="assets\js\charts.js" />
+    <Content Include="assets\js\components.js" />
+    <Content Include="assets\js\data.js" />
+    <Content Include="assets\js\simulation.js" />
+    <Content Include="assets\js\store.js" />
+    <Content Include="Web.config" />
+    <Content Include="users_data.xml" />
+    <Content Include="UsersReport.rpt" />
+    <Content Include="business_data.xml" />
+    <Content Include="BusinessReport.rpt" />
+    <Content Include="complaints_data.xml" />
+    <Content Include="ComplaintsReport.rpt" />
+    <Content Include="reviews_data.xml" />
+    <Content Include="ReviewsReport.rpt" />
+    <Content Include="queue_data.xml" />
+    <Content Include="categories_data.xml" />
+    <Content Include="Site.Master" />
+    <Content Include="Global.asax" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="Global.asax.cs">
+      <DependentUpon>Global.asax</DependentUpon>
+    </Compile>
+    <Compile Include="crystal_report_helper.cs" />
+    <Compile Include="register_bl.cs" />
+    <Compile Include="category_bl.cs" />
+    <Compile Include="business_bl.cs" />
+    <Compile Include="complaint_bl.cs" />
+    <Compile Include="queue_bl.cs" />
+    <Compile Include="review_bl.cs" />
+    <Compile Include="counter_bl.cs" />
+    <Compile Include="crowd_bl.cs" />
+    <Compile Include="notification_bl.cs" />
+    <Compile Include="favorite_bl.cs" />
+    <Compile Include="settings_bl.cs" />
+    <Compile Include="content_bl.cs" />
+    <Compile Include="Site.Master.cs">
+      <DependentUpon>Site.Master</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="Site.Master.designer.cs">
+      <DependentUpon>Site.Master</DependentUpon>
+    </Compile>
+    <Compile Include="about.aspx.cs">
+      <DependentUpon>about.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business-details.aspx.cs">
+      <DependentUpon>business-details.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="compare.aspx.cs">
+      <DependentUpon>compare.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="explore.aspx.cs">
+      <DependentUpon>explore.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="explore.aspx.designer.cs">
+      <DependentUpon>explore.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="how-it-works.aspx.cs">
+      <DependentUpon>how-it-works.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="index.aspx.cs">
+      <DependentUpon>index.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="index.aspx.designer.cs">
+      <DependentUpon>index.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="login.aspx.cs">
+      <DependentUpon>login.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="login.aspx.designer.cs">
+      <DependentUpon>login.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="register.aspx.cs">
+      <DependentUpon>register.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="register.aspx.designer.cs">
+      <DependentUpon>register.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\businesses.aspx.cs">
+      <DependentUpon>admin\businesses.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\businesses.aspx.designer.cs">
+      <DependentUpon>admin\businesses.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\categories.aspx.cs">
+      <DependentUpon>admin\categories.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\categories.aspx.designer.cs">
+      <DependentUpon>admin\categories.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\complaints.aspx.cs">
+      <DependentUpon>admin\complaints.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\complaints.aspx.designer.cs">
+      <DependentUpon>admin\complaints.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\dashboard.aspx.cs">
+      <DependentUpon>admin\dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\queue-monitoring.aspx.cs">
+      <DependentUpon>admin\queue-monitoring.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\queue-monitoring.aspx.designer.cs">
+      <DependentUpon>admin\queue-monitoring.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\settings.aspx.cs">
+      <DependentUpon>admin\settings.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\users.aspx.cs">
+      <DependentUpon>admin\users.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="admin\users.aspx.designer.cs">
+      <DependentUpon>admin\users.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="business\analytics.aspx.cs">
+      <DependentUpon>business\analytics.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\crowd-management.aspx.cs">
+      <DependentUpon>business\crowd-management.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\crowd-management.aspx.designer.cs">
+      <DependentUpon>business\crowd-management.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="business\dashboard.aspx.cs">
+      <DependentUpon>business\dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\profile.aspx.cs">
+      <DependentUpon>business\profile.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\profile.aspx.designer.cs">
+      <DependentUpon>business\profile.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="business\queue-management.aspx.cs">
+      <DependentUpon>business\queue-management.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\queue-management.aspx.designer.cs">
+      <DependentUpon>business\queue-management.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="business\reviews.aspx.cs">
+      <DependentUpon>business\reviews.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\reviews.aspx.designer.cs">
+      <DependentUpon>business\reviews.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="business\services-counters.aspx.cs">
+      <DependentUpon>business\services-counters.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="business\services-counters.aspx.designer.cs">
+      <DependentUpon>business\services-counters.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="user\complaints.aspx.cs">
+      <DependentUpon>user\complaints.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\complaints.aspx.designer.cs">
+      <DependentUpon>user\complaints.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="user\dashboard.aspx.cs">
+      <DependentUpon>user\dashboard.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\favorites.aspx.cs">
+      <DependentUpon>user\favorites.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\history.aspx.cs">
+      <DependentUpon>user\history.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\my-queue.aspx.cs">
+      <DependentUpon>user\my-queue.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\my-queue.aspx.designer.cs">
+      <DependentUpon>user\my-queue.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="user\notifications.aspx.cs">
+      <DependentUpon>user\notifications.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\profile.aspx.cs">
+      <DependentUpon>user\profile.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\profile.aspx.designer.cs">
+      <DependentUpon>user\profile.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="user\reviews.aspx.cs">
+      <DependentUpon>user\reviews.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\reviews.aspx.designer.cs">
+      <DependentUpon>user\reviews.aspx</DependentUpon>
+    </Compile>
+  </ItemGroup>
+  <PropertyGroup>
+    <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">17.0</VisualStudioVersion>
+    <VSToolsPath Condition="'$(VSToolsPath)' == ''">$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v$(VisualStudioVersion)</VSToolsPath>
+  </PropertyGroup>
+  <Import Project="$(MSBuildBinPath)\Microsoft.CSharp.targets" />
+  <Import Project="$(VSToolsPath)\WebApplications\Microsoft.WebApplication.targets" Condition="'$(VSToolsPath)' != ''" />
+  <Import Project="$(MSBuildExtensionsPath32)\Microsoft\VisualStudio\v17.0\WebApplications\Microsoft.WebApplication.targets" Condition="false" />
+  <ProjectExtensions>
+    <VisualStudio>
+      <FlavorProperties GUID="{349c5851-65df-11da-9384-00065b846f21}">
+        <WebProjectProperties>
+          <UseIIS>True</UseIIS>
+          <AutoAssignPort>True</AutoAssignPort>
+          <DevelopmentServerPort>50000</DevelopmentServerPort>
+          <DevelopmentServerVPath>/</DevelopmentServerVPath>
+          <IISUrl>http://localhost:50000/</IISUrl>
+          <NTLMAuthentication>False</NTLMAuthentication>
+          <UseCustomServer>False</UseCustomServer>
+          <CustomServerUrl>
+          </CustomServerUrl>
+          <SaveServerSettingsInUserFile>False</SaveServerSettingsInUserFile>
+        </WebProjectProperties>
+      </FlavorProperties>
+    </VisualStudio>
+  </ProjectExtensions>
+</Project>
