@@ -79,6 +79,7 @@
     <Content Include="admin\complaints.aspx" />
     <Content Include="admin\dashboard.aspx" />
     <Content Include="admin\queue-monitoring.aspx" />
+    <Content Include="admin\reports.aspx" />
     <Content Include="admin\settings.aspx" />
     <Content Include="admin\users.aspx" />
     <Content Include="business\analytics.aspx" />
@@ -216,6 +217,10 @@
     </Compile>
     <Compile Include="admin\queue-monitoring.aspx.designer.cs">
       <DependentUpon>admin\queue-monitoring.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="admin\reports.aspx.cs">
+      <DependentUpon>admin\reports.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
     </Compile>
     <Compile Include="admin\settings.aspx.cs">
       <DependentUpon>admin\settings.aspx</DependentUpon>
