@@ -62,6 +62,11 @@ namespace QueueSense
             public double CompositeScore { get; set; }
         }
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            security_email_helper.BindPageSecurity(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             var master = this.Master as SiteMaster;
@@ -70,6 +75,18 @@ namespace QueueSense
             if (!IsPostBack)
             {
                 fillCategories();
+                string qsCat = (Request.QueryString["category"] ?? "").Trim();
+                if (!string.IsNullOrEmpty(qsCat))
+                {
+                    foreach (ListItem item in ddlCategory.Items)
+                    {
+                        if (item.Value.Equals(qsCat, StringComparison.OrdinalIgnoreCase))
+                        {
+                            ddlCategory.SelectedValue = item.Value;
+                            break;
+                        }
+                    }
+                }
                 LoadSelectionCards(new HashSet<int>());
             }
         }
@@ -726,7 +743,8 @@ namespace QueueSense
             const string sql = @"
                 SELECT COUNT(*) FROM Queue
                 WHERE LTRIM(RTRIM(LOWER(BusinessName))) = LTRIM(RTRIM(LOWER(@BusinessName)))
-                  AND LTRIM(RTRIM(LOWER(Status))) = 'waiting'";
+                  AND LTRIM(RTRIM(LOWER(Status))) = 'waiting'
+                  AND ISNULL(IsDemo, 0) = 0";
             using (SqlCommand cmd = new SqlCommand(sql, con))
             {
                 cmd.Parameters.Add("@BusinessName", SqlDbType.NVarChar, 150).Value = businessName ?? "";
