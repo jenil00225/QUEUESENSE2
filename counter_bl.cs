@@ -26,10 +26,13 @@ namespace QueueSense
 
         public void insert(string bnm, string cnm, string srv, string stf, string tm, string st)
         {
-            cmd = new SqlCommand(
-                "INSERT INTO Counter(BusinessName, CounterName, ServiceName, StaffName, AvgTime, Status) VALUES('"
-                + bnm + "', '" + cnm + "', '" + srv + "', '" + stf + "', '" + tm + "', '" + st + "')", con);
-
+            cmd = new SqlCommand("INSERT INTO Counter(BusinessName, CounterName, ServiceName, StaffName, AvgTime, Status) VALUES(@bnm, @cnm, @srv, @stf, @tm, @st)", con);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            cmd.Parameters.AddWithValue("@cnm", cnm ?? "");
+            cmd.Parameters.AddWithValue("@srv", srv ?? "");
+            cmd.Parameters.AddWithValue("@stf", stf ?? "");
+            cmd.Parameters.AddWithValue("@tm", tm ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
@@ -43,8 +46,9 @@ namespace QueueSense
 
         public DataSet selectbyBusiness(string bnm)
         {
-            string safeBiz = (bnm ?? "").Replace("'", "''");
-            da = new SqlDataAdapter("select * from Counter where LTRIM(RTRIM(LOWER(BusinessName)))=LTRIM(RTRIM(LOWER('" + safeBiz + "'))) order by Id desc", con);
+            cmd = new SqlCommand("select * from Counter where LTRIM(RTRIM(LOWER(BusinessName)))=LTRIM(RTRIM(LOWER(@bnm))) order by Id desc", con);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -52,7 +56,9 @@ namespace QueueSense
 
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Counter where Id='" + id + "'", con);
+            cmd = new SqlCommand("select * from Counter where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -60,13 +66,21 @@ namespace QueueSense
 
         public void update(int id, string bnm, string cnm, string srv, string stf, string tm, string st)
         {
-            cmd = new SqlCommand("update Counter set BusinessName='" + bnm + "', CounterName='" + cnm + "', ServiceName='" + srv + "', StaffName='" + stf + "', AvgTime='" + tm + "', Status='" + st + "' where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Counter set BusinessName=@bnm, CounterName=@cnm, ServiceName=@srv, StaffName=@stf, AvgTime=@tm, Status=@st where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            cmd.Parameters.AddWithValue("@cnm", cnm ?? "");
+            cmd.Parameters.AddWithValue("@srv", srv ?? "");
+            cmd.Parameters.AddWithValue("@stf", stf ?? "");
+            cmd.Parameters.AddWithValue("@tm", tm ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Counter where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Counter where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

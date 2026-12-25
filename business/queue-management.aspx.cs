@@ -74,20 +74,32 @@ namespace QueueSense.Business
             ViewState["tm"] = ds.Tables[0].Rows[0]["JoinedTime"].ToString();
         }
 
+        bool isOwnedByCurrentBusiness(int id)
+        {
+            string bName = Session["name"] != null ? Session["name"].ToString().Trim() : "";
+            if (bName == "") return false;
+            DataSet dsCheck = emp.selectbyId(id);
+            if (dsCheck.Tables.Count == 0 || dsCheck.Tables[0].Rows.Count == 0) return false;
+            string owner = dsCheck.Tables[0].Rows[0]["BusinessName"].ToString().Trim();
+            return owner.Equals(bName, StringComparison.OrdinalIgnoreCase);
+        }
+
         protected void GridView1_RowCommand(object sender, GridViewCommandEventArgs e)
         {
             if (e.CommandName == "cmd_edt")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = e.CommandArgument;
+                if (!isOwnedByCurrentBusiness(id)) return;
+                ViewState["id"] = id;
                 Button1.Text = "Update";
                 fillText();
             }
-            else
+            else if (e.CommandName == "cmd_dlt")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
+                if (!isOwnedByCurrentBusiness(id)) return;
                 ViewState["id"] = id;
-                emp.delete(Convert.ToInt16(ViewState["id"]));
+                emp.delete(id);
                 fillGrid();
             }
         }

@@ -52,8 +52,6 @@ namespace QueueSense
         {
             string email = (txtEmail.Text ?? "").Trim();
             string pass = (txtPassword.Text ?? "").Trim();
-            string safeEmail = email.Replace("'", "''");
-            string safePass = pass.Replace("'", "''");
 
             if (email != "" && pass != "")
             {
@@ -67,11 +65,13 @@ namespace QueueSense
                     return;
                 }
 
-                con = new SqlConnection();
                 con = cs.getcon();
 
                 // 2. Business / Hospital Login Check (Business Table)
-                da = new SqlDataAdapter("select BusinessName, Category, Status, Email from Business where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
+                SqlCommand cmdBiz = new SqlCommand("select BusinessName, Category, Status, Email from Business where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml))) and LTRIM(RTRIM(Password))=@pass", con);
+                cmdBiz.Parameters.AddWithValue("@eml", email);
+                cmdBiz.Parameters.AddWithValue("@pass", pass);
+                da = new SqlDataAdapter(cmdBiz);
                 ds = new DataSet();
                 da.Fill(ds);
 
@@ -80,9 +80,9 @@ namespace QueueSense
                     string status = ds.Tables[0].Rows[0]["Status"].ToString().Trim();
                     if (!status.Equals("Active", StringComparison.OrdinalIgnoreCase))
                     {
-                        lblPassword.Text = "Your Business account status is '" + status + "'. Please wait for Admin activation.";
+                        lblPassword.Text = "Your Business account status is '" + Server.HtmlEncode(status) + "'. Please wait for Admin activation.";
                         lblPassword.ForeColor = System.Drawing.Color.Red;
-                        Response.Write("<script>alert('Your Business account is " + status + ". Please ask Admin to set Status to Active.');</script>");
+                        ClientScript.RegisterStartupScript(this.GetType(), "bizStatus", "alert('Your Business account is " + status.Replace("'", "\\'") + ". Please ask Admin to set Status to Active.');", true);
                         return;
                     }
 
@@ -95,7 +95,10 @@ namespace QueueSense
                 }
 
                 // 3. Normal User Login Check (Register Table)
-                da = new SqlDataAdapter("select Name, Email from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
+                SqlCommand cmdUser = new SqlCommand("select Name, Email from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml))) and LTRIM(RTRIM(Password))=@pass", con);
+                cmdUser.Parameters.AddWithValue("@eml", email);
+                cmdUser.Parameters.AddWithValue("@pass", pass);
+                da = new SqlDataAdapter(cmdUser);
                 ds = new DataSet();
                 da.Fill(ds);
 
@@ -111,7 +114,7 @@ namespace QueueSense
                 // 4. Invalid Credentials
                 lblPassword.Text = "Invalid Username or Password";
                 lblPassword.ForeColor = System.Drawing.Color.Red;
-                Response.Write("<script>alert('Invalid Username or Password');</script>");
+                ClientScript.RegisterStartupScript(this.GetType(), "invalidLogin", "alert('Invalid Username or Password');", true);
             }
         }
     }

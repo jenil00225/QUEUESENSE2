@@ -27,9 +27,12 @@ namespace QueueSense
         public void insert(string nm, string em, string pn, string pass, string img)
         {
             cmd = new SqlCommand(
-                "INSERT INTO Register(Name, Email, Phone, Password, Image) VALUES('"
-                + nm + "', '" + em + "', '" + pn + "', '" + pass + "', '" + img + "')", con);
-
+                "INSERT INTO Register(Name, Email, Phone, Password, Image) VALUES(@nm, @em, @pn, @pass, @img)", con);
+            cmd.Parameters.AddWithValue("@nm", nm ?? "");
+            cmd.Parameters.AddWithValue("@em", em ?? "");
+            cmd.Parameters.AddWithValue("@pn", pn ?? "");
+            cmd.Parameters.AddWithValue("@pass", pass ?? "");
+            cmd.Parameters.AddWithValue("@img", img ?? "");
             cmd.ExecuteNonQuery();
         }
         public DataSet select()
@@ -41,26 +44,37 @@ namespace QueueSense
         }
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Register where Id='" + id + "'", con);
+            cmd = new SqlCommand("select * from Register where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
         }
         public DataSet selectbyEmail(string eml)
         {
-            da = new SqlDataAdapter("select * from Register where Email='" + eml + "'", con);
+            cmd = new SqlCommand("select * from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml)))", con);
+            cmd.Parameters.AddWithValue("@eml", eml ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
         }
         public void update(int id, string nm, string em, string pn, string pass, string img)
         {
-            cmd = new SqlCommand("update Register set Name='" + nm + "', Email='" + em + "', Phone='" + pn + "', Password='" + pass + "', Image='" + img + "' where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Register set Name=@nm, Email=@em, Phone=@pn, Password=@pass, Image=@img where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@nm", nm ?? "");
+            cmd.Parameters.AddWithValue("@em", em ?? "");
+            cmd.Parameters.AddWithValue("@pn", pn ?? "");
+            cmd.Parameters.AddWithValue("@pass", pass ?? "");
+            cmd.Parameters.AddWithValue("@img", img ?? "");
             cmd.ExecuteNonQuery();
         }
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Register where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Register where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

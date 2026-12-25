@@ -31,27 +31,33 @@ namespace QueueSense
 
         public void update(string platformName, string supportEmail, int lowPct, int modPct, string tokenPrefix, bool autoNotif, bool allowReg)
         {
-            string pnm = (platformName ?? "QueueSense").Replace("'", "''");
-            string eml = (supportEmail ?? "admin@queuesense.io").Replace("'", "''");
-            string pfx = (tokenPrefix ?? "T-").Replace("'", "''");
-            int an = autoNotif ? 1 : 0;
-            int ar = allowReg ? 1 : 0;
+            string pnm = platformName ?? "QueueSense";
+            string eml = supportEmail ?? "admin@queuesense.io";
+            string pfx = tokenPrefix ?? "T-";
 
             DataSet existing = select();
             if (existing.Tables.Count > 0 && existing.Tables[0].Rows.Count > 0)
             {
                 int id = Convert.ToInt32(existing.Tables[0].Rows[0]["Id"]);
                 cmd = new SqlCommand(
-                    "UPDATE Settings SET PlatformName='" + pnm + "', SupportEmail='" + eml + "', LowCrowdMaxPct='" + lowPct +
-                    "', ModerateCrowdMaxPct='" + modPct + "', TokenPrefix='" + pfx + "', AutoNotifications=" + an +
-                    ", AllowRegistrations=" + ar + ", UpdatedAt=GETDATE() WHERE Id='" + id + "'", con);
+                    "UPDATE Settings SET PlatformName=@pnm, SupportEmail=@eml, LowCrowdMaxPct=@low, " +
+                    "ModerateCrowdMaxPct=@mod, TokenPrefix=@pfx, AutoNotifications=@an, " +
+                    "AllowRegistrations=@ar, UpdatedAt=GETDATE() WHERE Id=@id", con);
+                cmd.Parameters.AddWithValue("@id", id);
             }
             else
             {
                 cmd = new SqlCommand(
-                    "INSERT INTO Settings(PlatformName, SupportEmail, LowCrowdMaxPct, ModerateCrowdMaxPct, TokenPrefix, AutoNotifications, AllowRegistrations) VALUES('" +
-                    pnm + "', '" + eml + "', '" + lowPct + "', '" + modPct + "', '" + pfx + "', " + an + ", " + ar + ")", con);
+                    "INSERT INTO Settings(PlatformName, SupportEmail, LowCrowdMaxPct, ModerateCrowdMaxPct, TokenPrefix, AutoNotifications, AllowRegistrations) " +
+                    "VALUES(@pnm, @eml, @low, @mod, @pfx, @an, @ar)", con);
             }
+            cmd.Parameters.AddWithValue("@pnm", pnm);
+            cmd.Parameters.AddWithValue("@eml", eml);
+            cmd.Parameters.AddWithValue("@low", lowPct);
+            cmd.Parameters.AddWithValue("@mod", modPct);
+            cmd.Parameters.AddWithValue("@pfx", pfx);
+            cmd.Parameters.AddWithValue("@an", autoNotif);
+            cmd.Parameters.AddWithValue("@ar", allowReg);
             cmd.ExecuteNonQuery();
         }
 

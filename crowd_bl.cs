@@ -26,10 +26,12 @@ namespace QueueSense
 
         public void insert(string bnm, string occ, string cap, string lvl, string tm)
         {
-            cmd = new SqlCommand(
-                "INSERT INTO Crowd(BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime) VALUES('"
-                + bnm + "', '" + occ + "', '" + cap + "', '" + lvl + "', '" + tm + "')", con);
-
+            cmd = new SqlCommand("INSERT INTO Crowd(BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime) VALUES(@bnm, @occ, @cap, @lvl, @tm)", con);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            cmd.Parameters.AddWithValue("@occ", occ ?? "");
+            cmd.Parameters.AddWithValue("@cap", cap ?? "");
+            cmd.Parameters.AddWithValue("@lvl", lvl ?? "");
+            cmd.Parameters.AddWithValue("@tm", tm ?? "");
             cmd.ExecuteNonQuery();
         }
 
@@ -43,7 +45,9 @@ namespace QueueSense
 
         public DataSet selectbyBusiness(string bnm)
         {
-            da = new SqlDataAdapter("select * from Crowd where BusinessName='" + bnm + "' order by Id desc", con);
+            cmd = new SqlCommand("select * from Crowd where LTRIM(RTRIM(LOWER(BusinessName)))=LTRIM(RTRIM(LOWER(@bnm))) order by Id desc", con);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -51,7 +55,9 @@ namespace QueueSense
 
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Crowd where Id='" + id + "'", con);
+            cmd = new SqlCommand("select * from Crowd where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -59,13 +65,20 @@ namespace QueueSense
 
         public void update(int id, string bnm, string occ, string cap, string lvl, string tm)
         {
-            cmd = new SqlCommand("update Crowd set BusinessName='" + bnm + "', CurrentOccupancy='" + occ + "', MaxCapacity='" + cap + "', CrowdLevel='" + lvl + "', UpdatedTime='" + tm + "' where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Crowd set BusinessName=@bnm, CurrentOccupancy=@occ, MaxCapacity=@cap, CrowdLevel=@lvl, UpdatedTime=@tm where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@bnm", bnm ?? "");
+            cmd.Parameters.AddWithValue("@occ", occ ?? "");
+            cmd.Parameters.AddWithValue("@cap", cap ?? "");
+            cmd.Parameters.AddWithValue("@lvl", lvl ?? "");
+            cmd.Parameters.AddWithValue("@tm", tm ?? "");
             cmd.ExecuteNonQuery();
         }
 
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Crowd where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Crowd where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

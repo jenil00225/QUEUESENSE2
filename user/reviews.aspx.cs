@@ -105,20 +105,32 @@ namespace QueueSense.User
             ViewState["rpl"] = ds.Tables[0].Rows[0]["Reply"].ToString();
         }
 
+        bool isOwnedByCurrentUser(int id)
+        {
+            string uName = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
+            if (uName == "") return false;
+            DataSet dsCheck = emp.selectbyId(id);
+            if (dsCheck.Tables.Count == 0 || dsCheck.Tables[0].Rows.Count == 0) return false;
+            string owner = dsCheck.Tables[0].Rows[0]["UserName"].ToString().Trim();
+            return owner.Equals(uName.Trim(), StringComparison.OrdinalIgnoreCase);
+        }
+
         protected void GridView1_RowCommand(object sender, GridViewCommandEventArgs e)
         {
             if (e.CommandName == "cmd_edt")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = e.CommandArgument;
+                if (!isOwnedByCurrentUser(id)) return;
+                ViewState["id"] = id;
                 Button1.Text = "Update Review";
                 fillText();
             }
-            else
+            else if (e.CommandName == "cmd_dlt")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
+                if (!isOwnedByCurrentUser(id)) return;
                 ViewState["id"] = id;
-                emp.delete(Convert.ToInt16(ViewState["id"]));
+                emp.delete(id);
                 fillGrid();
             }
         }
