@@ -26,10 +26,12 @@ namespace QueueSense
 
         public void insert(string vn, string cmp, string iss, string pri, string st)
         {
-            cmd = new SqlCommand(
-                "INSERT INTO Complaint(Venue, Complainant, Issue, Priority, Status) VALUES('"
-                + vn + "', '" + cmp + "', '" + iss + "', '" + pri + "', '" + st + "')", con);
-
+            cmd = new SqlCommand("INSERT INTO Complaint(Venue, Complainant, Issue, Priority, Status) VALUES(@vn, @cmp, @iss, @pri, @st)", con);
+            cmd.Parameters.AddWithValue("@vn", vn ?? "");
+            cmd.Parameters.AddWithValue("@cmp", cmp ?? "");
+            cmd.Parameters.AddWithValue("@iss", iss ?? "");
+            cmd.Parameters.AddWithValue("@pri", pri ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
@@ -43,8 +45,9 @@ namespace QueueSense
 
         public DataSet selectbyUser(string cmp)
         {
-            string safe = (cmp ?? "").Replace("'", "''");
-            da = new SqlDataAdapter("select * from Complaint where LTRIM(RTRIM(LOWER(Complainant)))=LTRIM(RTRIM(LOWER('" + safe + "'))) order by Id desc", con);
+            cmd = new SqlCommand("select * from Complaint where LTRIM(RTRIM(LOWER(Complainant)))=LTRIM(RTRIM(LOWER(@cmp))) order by Id desc", con);
+            cmd.Parameters.AddWithValue("@cmp", cmp ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -52,7 +55,9 @@ namespace QueueSense
 
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Complaint where Id='" + id + "'", con);
+            cmd = new SqlCommand("select * from Complaint where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -60,13 +65,20 @@ namespace QueueSense
 
         public void update(int id, string vn, string cmp, string iss, string pri, string st)
         {
-            cmd = new SqlCommand("update Complaint set Venue='" + vn + "', Complainant='" + cmp + "', Issue='" + iss + "', Priority='" + pri + "', Status='" + st + "' where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Complaint set Venue=@vn, Complainant=@cmp, Issue=@iss, Priority=@pri, Status=@st where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@vn", vn ?? "");
+            cmd.Parameters.AddWithValue("@cmp", cmp ?? "");
+            cmd.Parameters.AddWithValue("@iss", iss ?? "");
+            cmd.Parameters.AddWithValue("@pri", pri ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Complaint where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Complaint where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

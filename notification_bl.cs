@@ -26,15 +26,12 @@ namespace QueueSense
 
         public void insert(string role, string rec, string ttl, string msg, string tp)
         {
-            string r = (role ?? "").Replace("'", "''");
-            string rc = (rec ?? "").Replace("'", "''");
-            string t = (ttl ?? "").Replace("'", "''");
-            string m = (msg ?? "").Replace("'", "''");
-            string p = (tp ?? "info").Replace("'", "''");
-
-            cmd = new SqlCommand(
-                "INSERT INTO Notifications(Role, Recipient, Title, Message, Type, IsRead) VALUES('"
-                + r + "', '" + rc + "', '" + t + "', '" + m + "', '" + p + "', 0)", con);
+            cmd = new SqlCommand("INSERT INTO Notifications(Role, Recipient, Title, Message, Type, IsRead) VALUES(@role, @rec, @ttl, @msg, @tp, 0)", con);
+            cmd.Parameters.AddWithValue("@role", role ?? "");
+            cmd.Parameters.AddWithValue("@rec", rec ?? "");
+            cmd.Parameters.AddWithValue("@ttl", ttl ?? "");
+            cmd.Parameters.AddWithValue("@msg", msg ?? "");
+            cmd.Parameters.AddWithValue("@tp", tp ?? "info");
             cmd.ExecuteNonQuery();
         }
 
@@ -48,11 +45,12 @@ namespace QueueSense
 
         public DataSet selectbyRecipient(string role, string rec)
         {
-            string r = (role ?? "").Replace("'", "''");
-            string rc = (rec ?? "").Replace("'", "''");
-            da = new SqlDataAdapter(
-                "select * from Notifications where LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER('" + r + "'))) " +
-                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER('" + rc + "'))) order by Id desc", con);
+            cmd = new SqlCommand(
+                "select * from Notifications where LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER(@role))) " +
+                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER(@rec))) order by Id desc", con);
+            cmd.Parameters.AddWithValue("@role", role ?? "");
+            cmd.Parameters.AddWithValue("@rec", rec ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -60,11 +58,12 @@ namespace QueueSense
 
         public int getUnreadCount(string role, string rec)
         {
-            string r = (role ?? "").Replace("'", "''");
-            string rc = (rec ?? "").Replace("'", "''");
-            da = new SqlDataAdapter(
-                "select COUNT(*) from Notifications where IsRead=0 and LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER('" + r + "'))) " +
-                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER('" + rc + "')))", con);
+            cmd = new SqlCommand(
+                "select COUNT(*) from Notifications where IsRead=0 and LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER(@role))) " +
+                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER(@rec)))", con);
+            cmd.Parameters.AddWithValue("@role", role ?? "");
+            cmd.Parameters.AddWithValue("@rec", rec ?? "");
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return Convert.ToInt32(ds.Tables[0].Rows[0][0]);
@@ -72,22 +71,25 @@ namespace QueueSense
 
         public void markRead(int id)
         {
-            cmd = new SqlCommand("update Notifications set IsRead=1 where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Notifications set IsRead=1 where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
 
         public void markAllRead(string role, string rec)
         {
-            string r = (role ?? "").Replace("'", "''");
-            string rc = (rec ?? "").Replace("'", "''");
             cmd = new SqlCommand(
-                "update Notifications set IsRead=1 where LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER('" + r + "'))) " +
-                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER('" + rc + "')))", con);
+                "update Notifications set IsRead=1 where LTRIM(RTRIM(LOWER(Role)))=LTRIM(RTRIM(LOWER(@role))) " +
+                "and LTRIM(RTRIM(LOWER(Recipient)))=LTRIM(RTRIM(LOWER(@rec)))", con);
+            cmd.Parameters.AddWithValue("@role", role ?? "");
+            cmd.Parameters.AddWithValue("@rec", rec ?? "");
             cmd.ExecuteNonQuery();
         }
+
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Notifications where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Notifications where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

@@ -26,10 +26,12 @@ namespace QueueSense
 
         public void insert(string nm, string icon, string cap, string img, string st)
         {
-            cmd = new SqlCommand(
-                "INSERT INTO Category(CategoryName, Icon, Capacity, Image, Status) VALUES('"
-                + nm + "', N'" + icon + "', '" + cap + "', '" + img + "', '" + st + "')", con);
-
+            cmd = new SqlCommand("INSERT INTO Category(CategoryName, Icon, Capacity, Image, Status) VALUES(@nm, @icon, @cap, @img, @st)", con);
+            cmd.Parameters.AddWithValue("@nm", nm ?? "");
+            cmd.Parameters.AddWithValue("@icon", icon ?? "");
+            cmd.Parameters.AddWithValue("@cap", cap ?? "");
+            cmd.Parameters.AddWithValue("@img", img ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
@@ -51,7 +53,9 @@ namespace QueueSense
 
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Category where Id='" + id + "'", con);
+            cmd = new SqlCommand("select * from Category where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            da = new SqlDataAdapter(cmd);
             ds = new DataSet();
             da.Fill(ds);
             return ds;
@@ -59,13 +63,20 @@ namespace QueueSense
 
         public void update(int id, string nm, string icon, string cap, string img, string st)
         {
-            cmd = new SqlCommand("update Category set CategoryName='" + nm + "', Icon=N'" + icon + "', Capacity='" + cap + "', Image='" + img + "', Status='" + st + "' where Id='" + id + "'", con);
+            cmd = new SqlCommand("update Category set CategoryName=@nm, Icon=@icon, Capacity=@cap, Image=@img, Status=@st where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
+            cmd.Parameters.AddWithValue("@nm", nm ?? "");
+            cmd.Parameters.AddWithValue("@icon", icon ?? "");
+            cmd.Parameters.AddWithValue("@cap", cap ?? "");
+            cmd.Parameters.AddWithValue("@img", img ?? "");
+            cmd.Parameters.AddWithValue("@st", st ?? "");
             cmd.ExecuteNonQuery();
         }
 
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Category where Id='" + id + "'", con);
+            cmd = new SqlCommand("delete from Category where Id=@id", con);
+            cmd.Parameters.AddWithValue("@id", id);
             cmd.ExecuteNonQuery();
         }
     }

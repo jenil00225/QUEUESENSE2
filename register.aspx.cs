@@ -99,11 +99,37 @@ namespace QueueSense
             }
             catch { }
 
+            string fullName = (txtFullName.Text ?? "").Trim();
+            string email = (txtEmail.Text ?? "").Trim();
+            string phone = (txtPhone.Text ?? "").Trim();
             string pass = (txtPassword.Text ?? "").Trim();
             string cpass = (txtConfirmPassword.Text ?? "").Trim();
+
+            if (fullName == "" || email == "" || phone == "" || pass == "")
+            {
+                lblMsg.Text = "Please fill in all required fields.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
             if (pass != cpass)
             {
                 lblMsg.Text = "Password and Confirm Password do not match!";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+            if (email.Equals("admin@queuesense.io", StringComparison.OrdinalIgnoreCase))
+            {
+                lblMsg.Text = "This email address is reserved.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+
+            DataSet dsDupBiz = biz_Bl.selectbyEmail(email);
+            DataSet dsDupUsr = register_Bl.selectbyEmail(email);
+            if ((dsDupBiz.Tables.Count > 0 && dsDupBiz.Tables[0].Rows.Count > 0) ||
+                (dsDupUsr.Tables.Count > 0 && dsDupUsr.Tables[0].Rows.Count > 0))
+            {
+                lblMsg.Text = "This email is already registered! Please sign in.";
                 lblMsg.ForeColor = System.Drawing.Color.Red;
                 return;
             }
@@ -117,12 +143,20 @@ namespace QueueSense
 
             if (hfRole.Value == "business")
             {
+                if (string.IsNullOrWhiteSpace(txtBizName.Text) || string.IsNullOrWhiteSpace(txtBizAddress.Text))
+                {
+                    lblMsg.Text = "Business Name and Address are required for business registration.";
+                    lblMsg.ForeColor = System.Drawing.Color.Red;
+                    return;
+                }
+
                 con = biz_Bl.getcon();
                 int cid = 0;
                 if (ddlBizCategory.SelectedItem != null)
                 {
-                    string safeCat = ddlBizCategory.SelectedItem.Text.Replace("'", "''");
-                    da = new SqlDataAdapter("select Id from Category where CategoryName='" + safeCat + "'", con);
+                    SqlCommand cmdCat = new SqlCommand("select Id from Category where CategoryName=@cat", con);
+                    cmdCat.Parameters.AddWithValue("@cat", ddlBizCategory.SelectedItem.Text);
+                    da = new SqlDataAdapter(cmdCat);
                     ds = new DataSet();
                     da.Fill(ds);
                     if (ds.Tables[0].Rows.Count > 0)
@@ -134,9 +168,9 @@ namespace QueueSense
 
                 biz_Bl.insert(
                     cid,
-                    txtFullName.Text.Trim(),
-                    txtPhone.Text.Trim(),
-                    txtEmail.Text.Trim(),
+                    fullName,
+                    phone,
+                    email,
                     txtBizName.Text.Trim(),
                     ddlBizCategory.SelectedValue,
                     txtBizAddress.Text.Trim(),
@@ -157,16 +191,16 @@ namespace QueueSense
             else
             {
                 register_Bl.insert(
-                    txtFullName.Text.Trim(),
-                    txtEmail.Text.Trim(),
-                    txtPhone.Text.Trim(),
+                    fullName,
+                    email,
+                    phone,
                     pass,
                     fnm
                 );
 
                 notification_bl notif = new notification_bl();
                 notif.getcon();
-                notif.insert("admin", "Superadmin", "New User Registered", txtFullName.Text.Trim() + " (" + txtEmail.Text.Trim() + ") created an account.", "info");
+                notif.insert("admin", "Superadmin", "New User Registered", fullName + " (" + email + ") created an account.", "info");
 
                 lblMsg.Text = "Registration successful! Record inserted in database.";
             }
