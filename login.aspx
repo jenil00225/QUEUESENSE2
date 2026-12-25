@@ -75,7 +75,10 @@
           </div>
 
           <div>
-            <label for="txtPassword" class="qs-label">Password</label>
+            <div class="flex items-center justify-between mb-1">
+              <label for="txtPassword" class="qs-label mb-0">Password</label>
+              <a href="forgot-password.aspx" class="text-xs font-semibold text-blue-600 hover:underline">Forgot password?</a>
+            </div>
             <asp:TextBox ID="txtPassword" runat="server" TextMode="Password" required="required" placeholder="Enter your password" CssClass="qs-input"></asp:TextBox>
           </div>
 

@@ -22,7 +22,10 @@
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Users Directory</h1>
           <p class="text-xs text-slate-500 hidden sm:block">Manage registered visitor accounts and export PDF reports</p>
         </div>
-        <asp:Button ID="btnDownloadReport" runat="server" Text="Export PDF" OnClick="btnDownloadReport_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs shrink-0" />
+        <div class="flex items-center gap-2 shrink-0">
+          <asp:Button ID="btnImportDemo" runat="server" Text="Import 50 Demo Users" OnClick="BtnImportDemo_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+          <asp:Button ID="btnDownloadReport" runat="server" Text="Export PDF" OnClick="btnDownloadReport_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+        </div>
       </header>
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
@@ -57,8 +60,9 @@
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
             <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+            <asp:Label ID="lblImportMsg" runat="server" CssClass="text-xs font-semibold text-teal-700"></asp:Label>
           </div>
         </div>
 

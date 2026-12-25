@@ -19,20 +19,21 @@ namespace QueueSense.Business
         protected global::System.Web.UI.WebControls.GridView GridViewNotifs;
 
         business_bl emp;
-        queue_bl q;
-        counter_bl cnt;
-        crowd_bl crd;
-        notification_bl notif;
         DataSet ds;
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (Session["role"] == null || Session["role"].ToString() != "business")
+            {
+                Response.Redirect("~/login.aspx");
+                return;
+            }
             if (Session["unm"] != null)
             {
                 emp = new business_bl();
                 emp.getcon();
                 ds = emp.selectbyEmail(Session["unm"].ToString());
-                if (ds.Tables[0].Rows.Count > 0)
+                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
                 {
                     Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
                     Session["cat"] = ds.Tables[0].Rows[0]["Category"].ToString();
@@ -48,35 +49,30 @@ namespace QueueSense.Business
         void loadDashboard()
         {
             string bnm = Session["name"] != null ? Session["name"].ToString() : "";
+            emp = new business_bl();
+            emp.getcon();
 
-            q = new queue_bl();
-            q.getcon();
-            ds = (bnm != "") ? q.selectbyBusiness(bnm) : q.select();
-
-            int waiting = 0;
-            int serving = 0;
-            int completed = 0;
-            string servingToken = "";
-            string servingCustomer = "";
-            string servingService = "";
+            ds = emp.selectQueueByBusiness(bnm);
+            int waiting = 0, serving = 0, completed = 0;
+            string servingToken = "", servingCustomer = "", servingService = "";
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 GridView1.DataSource = ds;
                 GridView1.DataBind();
 
-                for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
+                foreach (DataRow r in ds.Tables[0].Rows)
                 {
-                    string st = ds.Tables[0].Rows[i]["Status"].ToString();
+                    string st = r["Status"].ToString();
                     if (st.Equals("Waiting", StringComparison.OrdinalIgnoreCase)) waiting++;
                     else if (st.Equals("Serving", StringComparison.OrdinalIgnoreCase))
                     {
                         serving++;
                         if (servingToken == "")
                         {
-                            servingToken = ds.Tables[0].Rows[i]["TokenNumber"].ToString();
-                            servingCustomer = ds.Tables[0].Rows[i]["CustomerName"].ToString();
-                            servingService = ds.Tables[0].Rows[i]["ServiceName"].ToString();
+                            servingToken = r["TokenNumber"].ToString();
+                            servingCustomer = r["CustomerName"].ToString();
+                            servingService = r["ServiceName"].ToString();
                         }
                     }
                     else if (st.Equals("Completed", StringComparison.OrdinalIgnoreCase)) completed++;
@@ -100,51 +96,41 @@ namespace QueueSense.Business
             else if (waiting > 0)
             {
                 lblNowServing.Text = waiting + " Token(s) Waiting";
-                lblNowServingSub.Text = "Open Queue Management to start serving the next token.";
+                lblNowServingSub.Text = "Open Queue Desk to call the next customer.";
             }
             else
             {
                 lblNowServing.Text = "No Active Tokens Yet";
-                lblNowServingSub.Text = "Tokens booked for your facility appear automatically in Queue Management.";
+                lblNowServingSub.Text = "Online and walk-in tokens appear automatically in Queue Desk.";
             }
 
-            cnt = new counter_bl();
-            cnt.getcon();
-            DataSet dsCnt = (bnm != "") ? cnt.selectbyBusiness(bnm) : cnt.select();
+            DataSet dsCnt = emp.selectCountersByBusiness(bnm);
             lblCounters.Text = (dsCnt.Tables.Count > 0) ? dsCnt.Tables[0].Rows.Count.ToString() : "0";
 
-            crd = new crowd_bl();
-            crd.getcon();
-            DataSet dsCrd = (bnm != "") ? crd.selectbyBusiness(bnm) : crd.select();
-            if (dsCrd.Tables.Count > 0 && dsCrd.Tables[0].Rows.Count > 0)
-            {
-                lblCrowdLevel.Text = dsCrd.Tables[0].Rows[0]["CrowdLevel"].ToString();
-            }
-            else
-            {
-                lblCrowdLevel.Text = "-";
-            }
+            DataSet dsCrd = emp.selectCrowdByBusiness(bnm);
+            lblCrowdLevel.Text = (dsCrd.Tables.Count > 0 && dsCrd.Tables[0].Rows.Count > 0)
+                ? dsCrd.Tables[0].Rows[0]["CrowdLevel"].ToString()
+                : "-";
 
             loadNotifications(bnm);
         }
 
         void loadNotifications(string bnm)
         {
-            notif = new notification_bl();
-            notif.getcon();
-            DataSet dsN = notif.selectbyRecipient("business", bnm);
-            GridViewNotifs.DataSource = dsN;
-            GridViewNotifs.DataBind();
-            lblUnreadNotifs.Text = notif.getUnreadCount("business", bnm) + " Unread";
-        }
-
-        protected void btnMarkAllNotifs_Click(object sender, EventArgs e)
-        {
-            string bnm = Session["name"] != null ? Session["name"].ToString() : "";
-            notif = new notification_bl();
-            notif.getcon();
-            notif.markAllRead("business", bnm);
-            loadNotifications(bnm);
+            try
+            {
+                int unread = emp.getUnreadNotificationCount(bnm);
+                if (lblUnreadNotifs != null)
+                {
+                    lblUnreadNotifs.Text = unread > 0 ? unread + " Unread" : "All Caught Up";
+                }
+                if (GridViewNotifs != null)
+                {
+                    GridViewNotifs.DataSource = emp.selectNotificationsByBusiness(bnm);
+                    GridViewNotifs.DataBind();
+                }
+            }
+            catch { }
         }
     }
 }

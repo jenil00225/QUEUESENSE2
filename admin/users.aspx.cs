@@ -125,6 +125,70 @@ namespace QueueSense.Admin
             }
         }
 
+        protected global::System.Web.UI.WebControls.Label lblImportMsg;
+
+        protected void BtnImportDemo_Click(object sender, EventArgs e)
+        {
+            int imported = 0, skipped = 0;
+            try
+            {
+                System.Net.ServicePointManager.SecurityProtocol = System.Net.SecurityProtocolType.Tls12;
+                string json;
+                using (var wc = new System.Net.WebClient())
+                {
+                    wc.Encoding = System.Text.Encoding.UTF8;
+                    json = wc.DownloadString("https://dummyjson.com/users?limit=50");
+                }
+
+                var serializer = new System.Web.Script.Serialization.JavaScriptSerializer();
+                var root = serializer.Deserialize<Dictionary<string, object>>(json);
+                var users = root["users"] as System.Collections.ArrayList;
+                if (users == null)
+                {
+                    if (lblImportMsg != null) lblImportMsg.Text = "No users returned from DummyJSON.";
+                    return;
+                }
+
+                startcon();
+                foreach (Dictionary<string, object> u in users)
+                {
+                    string email = u.ContainsKey("email") && u["email"] != null ? u["email"].ToString().Trim() : "";
+                    if (email == "") { skipped++; continue; }
+
+                    DataSet dsDup = regi.selectbyEmail(email);
+                    if (dsDup.Tables.Count > 0 && dsDup.Tables[0].Rows.Count > 0) { skipped++; continue; }
+
+                    string first = u.ContainsKey("firstName") && u["firstName"] != null ? u["firstName"].ToString() : "";
+                    string last = u.ContainsKey("lastName") && u["lastName"] != null ? u["lastName"].ToString() : "";
+                    string name = (first + " " + last).Trim();
+                    string phone = u.ContainsKey("phone") && u["phone"] != null ? u["phone"].ToString() : "";
+                    if (phone.Length > 15) phone = phone.Substring(0, 15);
+                    string img = u.ContainsKey("image") && u["image"] != null ? u["image"].ToString() : "";
+
+                    string demoHash = business_bl.HashPassword(Guid.NewGuid().ToString("N"));
+                    SqlCommand cmdDemo = new SqlCommand(
+                        "INSERT INTO Register(Name, Email, Phone, Password, PasswordHash, Image, IsDemoUser) VALUES(@nm, @em, @pn, '', @ph, @img, 1)", con);
+                    cmdDemo.Parameters.AddWithValue("@nm", name);
+                    cmdDemo.Parameters.AddWithValue("@em", email);
+                    cmdDemo.Parameters.AddWithValue("@pn", phone);
+                    cmdDemo.Parameters.AddWithValue("@ph", demoHash);
+                    cmdDemo.Parameters.AddWithValue("@img", img);
+                    cmdDemo.ExecuteNonQuery();
+                    imported++;
+                }
+
+                fillGrid();
+                if (lblImportMsg != null)
+                {
+                    lblImportMsg.Text = "DummyJSON import complete: " + imported + " demo user(s) imported, " + skipped + " duplicate/skipped.";
+                }
+            }
+            catch (Exception ex)
+            {
+                if (lblImportMsg != null) lblImportMsg.Text = "DummyJSON import error: " + Server.HtmlEncode(ex.Message);
+            }
+        }
+
         protected void btnDownloadReport_Click(object sender, EventArgs e)
         {
             generateCrystalReport();

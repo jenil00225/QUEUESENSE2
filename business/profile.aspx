@@ -72,6 +72,11 @@
               <asp:TextBox ID="txtaddr" runat="server" placeholder="Street address and city" CssClass="qs-input"></asp:TextBox>
             </div>
 
+            <div>
+              <label class="qs-label">Facility Description</label>
+              <asp:TextBox ID="txtdesc" runat="server" TextMode="MultiLine" Rows="2" placeholder="Describe your services, departments, and visitor instructions" CssClass="qs-input"></asp:TextBox>
+            </div>
+
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
               <div>
                 <label class="qs-label">Hall Capacity</label>
@@ -86,8 +91,8 @@
                 <asp:TextBox ID="txtclose" runat="server" placeholder="08:00 PM" CssClass="qs-input"></asp:TextBox>
               </div>
               <div>
-                <label class="qs-label">Password</label>
-                <asp:TextBox ID="txtpass" runat="server" placeholder="Password" CssClass="qs-input"></asp:TextBox>
+                <label class="qs-label">New Password (optional)</label>
+                <asp:TextBox ID="txtpass" runat="server" TextMode="Password" placeholder="Leave blank to keep current" CssClass="qs-input"></asp:TextBox>
               </div>
             </div>
 

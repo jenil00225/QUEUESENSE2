@@ -67,48 +67,63 @@ namespace QueueSense
 
                 con = cs.getcon();
 
-                // 2. Business / Hospital Login Check (Business Table)
-                SqlCommand cmdBiz = new SqlCommand("select BusinessName, Category, Status, Email from Business where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml))) and LTRIM(RTRIM(Password))=@pass", con);
-                cmdBiz.Parameters.AddWithValue("@eml", email);
-                cmdBiz.Parameters.AddWithValue("@pass", pass);
-                da = new SqlDataAdapter(cmdBiz);
-                ds = new DataSet();
-                da.Fill(ds);
+                // 2. Business / Hospital Login Check (Business Table via business_bl)
+                business_bl bizBl = new business_bl();
+                bizBl.getcon();
+                DataRow bizRow = bizBl.loginBusiness(email, pass);
 
-                if (ds.Tables[0].Rows.Count > 0)
+                if (bizRow != null)
                 {
-                    string status = ds.Tables[0].Rows[0]["Status"].ToString().Trim();
+                    string status = bizRow["Status"].ToString().Trim();
                     if (!status.Equals("Active", StringComparison.OrdinalIgnoreCase))
                     {
-                        lblPassword.Text = "Your Business account status is '" + Server.HtmlEncode(status) + "'. Please wait for Admin activation.";
+                        lblPassword.Text = "Your Business account status is '" + Server.HtmlEncode(status) + "'. Please contact Admin.";
                         lblPassword.ForeColor = System.Drawing.Color.Red;
-                        ClientScript.RegisterStartupScript(this.GetType(), "bizStatus", "alert('Your Business account is " + status.Replace("'", "\\'") + ". Please ask Admin to set Status to Active.');", true);
+                        ClientScript.RegisterStartupScript(this.GetType(), "bizStatus", "alert('Your Business account is " + status.Replace("'", "\\'") + ". Only Active accounts can sign in.');", true);
                         return;
                     }
 
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-                    Session["cat"] = ds.Tables[0].Rows[0]["Category"].ToString();
+                    Session["unm"] = bizRow["Email"].ToString();
+                    Session["name"] = bizRow["BusinessName"].ToString();
+                    Session["cat"] = bizRow["Category"].ToString();
                     Session["role"] = "business";
                     Response.Redirect("business/dashboard.aspx");
                     return;
                 }
 
-                // 3. Normal User Login Check (Register Table)
-                SqlCommand cmdUser = new SqlCommand("select Name, Email from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml))) and LTRIM(RTRIM(Password))=@pass", con);
+                // 3. Normal User Login Check (Register Table - supports PBKDF2 + legacy upgrade, blocks IsDemoUser)
+                SqlCommand cmdUser = new SqlCommand("select Id, Name, Email, Password, PasswordHash, ISNULL(IsDemoUser, 0) AS IsDemoUser from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER(@eml)))", con);
                 cmdUser.Parameters.AddWithValue("@eml", email);
-                cmdUser.Parameters.AddWithValue("@pass", pass);
                 da = new SqlDataAdapter(cmdUser);
                 ds = new DataSet();
                 da.Fill(ds);
 
                 if (ds.Tables[0].Rows.Count > 0)
                 {
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["Name"].ToString();
-                    Session["role"] = "user";
-                    Response.Redirect("index.aspx");
-                    return;
+                    DataRow uRow = ds.Tables[0].Rows[0];
+                    if (Convert.ToBoolean(uRow["IsDemoUser"]))
+                    {
+                        lblPassword.Text = "Demo accounts cannot sign in to production.";
+                        lblPassword.ForeColor = System.Drawing.Color.Red;
+                        return;
+                    }
+                    string storedHash = uRow["PasswordHash"] != DBNull.Value ? uRow["PasswordHash"].ToString() : "";
+                    string legacyPass = uRow["Password"] != DBNull.Value ? uRow["Password"].ToString() : "";
+                    if (business_bl.VerifyPassword(pass, storedHash, legacyPass))
+                    {
+                        if (string.IsNullOrEmpty(storedHash))
+                        {
+                            SqlCommand cmdUpg = new SqlCommand("UPDATE Register SET PasswordHash=@ph, Password='' WHERE Id=@id", con);
+                            cmdUpg.Parameters.AddWithValue("@ph", business_bl.HashPassword(pass));
+                            cmdUpg.Parameters.AddWithValue("@id", Convert.ToInt32(uRow["Id"]));
+                            cmdUpg.ExecuteNonQuery();
+                        }
+                        Session["unm"] = uRow["Email"].ToString();
+                        Session["name"] = uRow["Name"].ToString();
+                        Session["role"] = "user";
+                        Response.Redirect("index.aspx");
+                        return;
+                    }
                 }
 
                 // 4. Invalid Credentials

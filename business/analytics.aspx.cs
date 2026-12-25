@@ -32,14 +32,15 @@ namespace QueueSense.Business
         protected string ServiceCountsJson = "[]";
 
         business_bl biz;
-        queue_bl q;
-        counter_bl cnt;
-        crowd_bl crd;
-        review_bl rev;
         DataSet ds;
 
         protected void Page_Load(object sender, EventArgs e)
         {
+            if (Session["role"] == null || Session["role"].ToString() != "business")
+            {
+                Response.Redirect("~/login.aspx");
+                return;
+            }
             if (Session["unm"] != null)
             {
                 biz = new business_bl();
@@ -65,15 +66,15 @@ namespace QueueSense.Business
         void loadAnalytics()
         {
             string bnm = Session["name"] != null ? Session["name"].ToString() : "";
-            string safeBnm = bnm.Replace("'", "''");
             lblBizTitle.Text = bnm != "" ? bnm : "Business";
 
-            // 1. Queue Metrics & Service Breakdown
-            q = new queue_bl();
-            q.getcon();
-            DataSet dsQ = (bnm != "") ? q.selectbyBusiness(safeBnm) : q.select();
+            biz = new business_bl();
+            biz.getcon();
 
-            int total = 0, waiting = 0, serving = 0, completed = 0, cancelled = 0;
+            // 1. Queue Metrics & Service Breakdown via business_bl
+            DataSet dsQ = biz.selectQueueByBusiness(bnm);
+
+            int total = 0, waiting = 0, serving = 0, completed = 0, cancelled = 0, online = 0, walkin = 0;
             Dictionary<string, int[]> svcMap = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
 
             if (dsQ.Tables.Count > 0)
@@ -84,11 +85,14 @@ namespace QueueSense.Business
                 {
                     string st = dtQ.Rows[i]["Status"].ToString().Trim();
                     string srv = dtQ.Rows[i]["ServiceName"].ToString().Trim();
+                    string src = dtQ.Columns.Contains("TokenSource") && dtQ.Rows[i]["TokenSource"] != DBNull.Value
+                        ? dtQ.Rows[i]["TokenSource"].ToString().Trim() : "Online";
+                    if (src.Equals("Walk-In", StringComparison.OrdinalIgnoreCase)) walkin++; else online++;
                     if (srv == "") srv = "General";
 
                     if (!svcMap.ContainsKey(srv))
                     {
-                        svcMap[srv] = new int[4]; // [total, waiting, serving, completed]
+                        svcMap[srv] = new int[4];
                     }
                     svcMap[srv][0]++;
 
@@ -107,7 +111,7 @@ namespace QueueSense.Business
                         completed++;
                         svcMap[srv][3]++;
                     }
-                    else if (st.Equals("Cancelled", StringComparison.OrdinalIgnoreCase))
+                    else if (st.Equals("Cancelled", StringComparison.OrdinalIgnoreCase) || st.Equals("Skipped", StringComparison.OrdinalIgnoreCase))
                     {
                         cancelled++;
                     }
@@ -115,7 +119,7 @@ namespace QueueSense.Business
             }
 
             lblTotalTokens.Text = total.ToString();
-            lblTokenBreakdown.Text = completed + " Completed • " + waiting + " Waiting • " + serving + " Serving";
+            lblTokenBreakdown.Text = completed + " Completed • " + waiting + " Waiting • " + serving + " Serving • " + online + " Online / " + walkin + " Walk-In";
             int compRate = total > 0 ? (int)Math.Round((completed * 100.0) / total) : 0;
             lblCompletionRate.Text = compRate + "%";
 
@@ -172,17 +176,13 @@ namespace QueueSense.Business
             ServiceLabelsJson = ToJsonStringArray(svcLabels);
             ServiceCountsJson = "[" + string.Join(", ", svcCounts) + "]";
 
-            // 2. Counters Count
-            cnt = new counter_bl();
-            cnt.getcon();
-            DataSet dsCnt = (bnm != "") ? cnt.selectbyBusiness(safeBnm) : cnt.select();
+            // 2. Counters Count via business_bl
+            DataSet dsCnt = biz.selectCountersByBusiness(bnm);
             int counterCount = dsCnt.Tables.Count > 0 ? dsCnt.Tables[0].Rows.Count : 0;
             lblCountersCount.Text = counterCount + " Configured Service/Counter(s)";
 
-            // 3. Reviews / Average Rating
-            rev = new review_bl();
-            rev.getcon();
-            DataSet dsRev = (bnm != "") ? rev.selectbyBusiness(safeBnm) : rev.select();
+            // 3. Reviews / Average Rating via business_bl
+            DataSet dsRev = biz.selectReviewsByBusiness(bnm);
             double sumRating = 0;
             int revCount = 0;
             if (dsRev.Tables.Count > 0)
@@ -205,10 +205,8 @@ namespace QueueSense.Business
                 ? ("Based on " + revCount + " verified customer review(s).")
                 : "Encourage customers to rate their queue experience.";
 
-            // 4. Crowd & Occupancy
-            crd = new crowd_bl();
-            crd.getcon();
-            DataSet dsCrd = (bnm != "") ? crd.selectbyBusiness(safeBnm) : crd.select();
+            // 4. Crowd & Occupancy via business_bl
+            DataSet dsCrd = biz.selectCrowdByBusiness(bnm);
             if (dsCrd.Tables.Count > 0 && dsCrd.Tables[0].Rows.Count > 0)
             {
                 string lvl = dsCrd.Tables[0].Rows[0]["CrowdLevel"].ToString();
