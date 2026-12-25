@@ -28,7 +28,7 @@
 </head>
 <body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
 
-  <div id="navbar-placeholder" data-active="<%= ActivePage %>" data-root="" data-user="<%= Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "") %>" data-role="<%= Session["role"] != null ? Session["role"].ToString() : "user" %>"></div>
+  <div id="navbar-placeholder" data-active="<%= HttpUtility.HtmlAttributeEncode(ActivePage ?? "") %>" data-root="" data-user="<%= HttpUtility.HtmlAttributeEncode(Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "")) %>" data-role="<%= HttpUtility.HtmlAttributeEncode(Session["role"] != null ? Session["role"].ToString() : "user") %>"></div>
 
   <asp:ContentPlaceHolder ID="MainContent" runat="server" />
 

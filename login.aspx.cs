@@ -1,118 +1,155 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.Data;
+using System.Drawing;
 using System.Web;
 using System.Web.UI;
-using System.Web.UI.WebControls;
-using System.Data;
-using System.Data.SqlClient;
 
 namespace QueueSense
 {
-    public partial class Login : System.Web.UI.Page
+    public partial class Login : Page
     {
-        SqlConnection con;
-        SqlDataAdapter da;
-        DataSet ds;
+        protected global::System.Web.UI.WebControls.Panel pnlStatus;
+        protected global::System.Web.UI.WebControls.Label lblStatus;
 
-        register_bl cs = new register_bl();
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            security_email_helper.BindPageSecurity(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            Response.Cache.SetCacheability(HttpCacheability.NoCache);
-            Response.Cache.SetNoStore();
-            Response.Cache.SetExpires(DateTime.UtcNow.AddDays(-1));
-            Response.Headers["Cache-Control"] = "no-cache, no-store, must-revalidate";
-            Response.Headers["Pragma"] = "no-cache";
-            Response.Headers["Expires"] = "0";
+            security_email_helper.ApplyNoCacheHeaders(Response);
 
             if (Request.QueryString["action"] == "logout")
             {
-                Session.Clear();
-                Session.Abandon();
-                if (Request.Cookies["ASP.NET_SessionId"] != null)
-                {
-                    Response.Cookies["ASP.NET_SessionId"].Value = string.Empty;
-                    Response.Cookies["ASP.NET_SessionId"].Expires = DateTime.UtcNow.AddMonths(-20);
-                }
-                Response.Redirect("login.aspx", true);
+                security_email_helper.ClearSessionAndAuthCookies(Context);
+                Response.Redirect("login.aspx?logout=1", true);
                 return;
             }
 
-            startcon();
-        }
-
-        void startcon()
-        {
-            cs = new register_bl();
-            cs.getcon();
+            if (!IsPostBack)
+            {
+                if (Request.QueryString["reset"] == "success")
+                {
+                    ShowStatus("Your password has been reset successfully. Please sign in with your new password.", true);
+                }
+                else if (Request.QueryString["status"] == "disabled")
+                {
+                    ShowStatus("Your account is currently inactive or suspended. Please contact support.", false);
+                }
+                else if (Request.QueryString["registered"] == "1")
+                {
+                    ShowStatus("Account created successfully! Please sign in to continue.", true);
+                }
+                else if (Request.QueryString["logout"] == "1")
+                {
+                    ShowStatus("You have been signed out safely.", true);
+                }
+            }
         }
 
         protected void btnLogin_Click(object sender, EventArgs e)
         {
-            string email = (txtEmail.Text ?? "").Trim();
-            string pass = (txtPassword.Text ?? "").Trim();
-            string safeEmail = email.Replace("'", "''");
-            string safePass = pass.Replace("'", "''");
-
-            if (email != "" && pass != "")
+            if (!security_email_helper.ValidateCsrf(this))
             {
-                // 1. Admin Login Check
-                if (email.Equals("admin@queuesense.io", StringComparison.OrdinalIgnoreCase) && pass == "admin123")
-                {
-                    Session["unm"] = email;
-                    Session["name"] = "Superadmin";
-                    Session["role"] = "admin";
-                    Response.Redirect("admin/dashboard.aspx");
-                    return;
-                }
-
-                con = new SqlConnection();
-                con = cs.getcon();
-
-                // 2. Business / Hospital Login Check (Business Table)
-                da = new SqlDataAdapter("select BusinessName, Category, Status, Email from Business where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
-                ds = new DataSet();
-                da.Fill(ds);
-
-                if (ds.Tables[0].Rows.Count > 0)
-                {
-                    string status = ds.Tables[0].Rows[0]["Status"].ToString().Trim();
-                    if (!status.Equals("Active", StringComparison.OrdinalIgnoreCase))
-                    {
-                        lblPassword.Text = "Your Business account status is '" + status + "'. Please wait for Admin activation.";
-                        lblPassword.ForeColor = System.Drawing.Color.Red;
-                        Response.Write("<script>alert('Your Business account is " + status + ". Please ask Admin to set Status to Active.');</script>");
-                        return;
-                    }
-
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-                    Session["cat"] = ds.Tables[0].Rows[0]["Category"].ToString();
-                    Session["role"] = "business";
-                    Response.Redirect("business/dashboard.aspx");
-                    return;
-                }
-
-                // 3. Normal User Login Check (Register Table)
-                da = new SqlDataAdapter("select Name, Email from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
-                ds = new DataSet();
-                da.Fill(ds);
-
-                if (ds.Tables[0].Rows.Count > 0)
-                {
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["Name"].ToString();
-                    Session["role"] = "user";
-                    Response.Redirect("index.aspx");
-                    return;
-                }
-
-                // 4. Invalid Credentials
-                lblPassword.Text = "Invalid Username or Password";
-                lblPassword.ForeColor = System.Drawing.Color.Red;
-                Response.Write("<script>alert('Invalid Username or Password');</script>");
+                ShowError("Security verification failed. Please refresh the page and try again.");
+                return;
             }
+
+            string email = (txtEmail.Text ?? "").Trim();
+            string pass = txtPassword.Text ?? "";
+
+            if (!security_email_helper.IsValidEmail(email) || string.IsNullOrEmpty(pass))
+            {
+                ShowError("Please enter a valid email address and password.");
+                return;
+            }
+
+            var reg = new register_bl();
+            var biz = new business_bl();
+
+            // 1. Admin Login (DB-backed PBKDF2 AdminAccounts — no hardcoded credentials)
+            DataRow adminRow;
+            string adminError;
+            if (reg.authenticateAdmin(email, pass, out adminRow, out adminError))
+            {
+                security_email_helper.ResetSessionForLogin(Context);
+                Session["uid"] = Convert.ToInt32(adminRow["Id"]);
+                Session["unm"] = adminRow["Email"].ToString();
+                Session["name"] = adminRow["Name"].ToString();
+                Session["role"] = "admin";
+                Session["is_demo"] = false;
+                Response.Redirect("admin/dashboard.aspx", true);
+                return;
+            }
+            if (!string.IsNullOrEmpty(adminError))
+            {
+                ShowError(adminError);
+                return;
+            }
+
+            // 2. Business Login (Business table — PBKDF2 + Status='Active')
+            DataRow bizRow;
+            string bizError;
+            if (biz.authenticateBusiness(email, pass, out bizRow, out bizError))
+            {
+                security_email_helper.ResetSessionForLogin(Context);
+                Session["biz_id"] = Convert.ToInt32(bizRow["Id"]);
+                Session["unm"] = bizRow["Email"].ToString();
+                Session["name"] = bizRow["BusinessName"].ToString();
+                Session["cat"] = bizRow["Category"].ToString();
+                Session["role"] = "business";
+                Session["is_demo"] = false;
+                Response.Redirect("business/dashboard.aspx", true);
+                return;
+            }
+            if (!string.IsNullOrEmpty(bizError))
+            {
+                ShowError(bizError);
+                return;
+            }
+
+            // 3. Customer / User Login (Register table — PBKDF2 + AccountStatus='Active')
+            DataRow userRow;
+            string userError;
+            if (reg.authenticateUser(email, pass, out userRow, out userError))
+            {
+                bool isDemo = userRow.Table.Columns.Contains("IsDemo") && userRow["IsDemo"] != DBNull.Value
+                    ? Convert.ToBoolean(userRow["IsDemo"])
+                    : security_email_helper.IsDemoEmail(userRow["Email"].ToString());
+
+                security_email_helper.ResetSessionForLogin(Context);
+                Session["uid"] = Convert.ToInt32(userRow["Id"]);
+                Session["unm"] = userRow["Email"].ToString();
+                Session["name"] = userRow["Name"].ToString();
+                Session["role"] = "user";
+                Session["is_demo"] = isDemo;
+                Response.Redirect("user/dashboard.aspx", true);
+                return;
+            }
+            if (!string.IsNullOrEmpty(userError))
+            {
+                ShowError(userError);
+                return;
+            }
+
+            // 4. Generic invalid credentials message (no user enumeration)
+            ShowError("Invalid email address or password.");
+        }
+
+        private void ShowError(string message)
+        {
+            lblPassword.Text = HttpUtility.HtmlEncode(message);
+            lblPassword.ForeColor = Color.FromArgb(185, 28, 28);
+        }
+
+        private void ShowStatus(string message, bool isSuccess)
+        {
+            lblStatus.Text = HttpUtility.HtmlEncode(message);
+            pnlStatus.Visible = true;
+            pnlStatus.CssClass = isSuccess
+                ? "p-3 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-800 text-xs font-medium"
+                : "p-3 rounded-lg border border-rose-200 bg-rose-50 text-rose-800 text-xs font-medium";
         }
     }
 }

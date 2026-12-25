@@ -1,177 +1,196 @@
 using System;
-using System.IO;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using System.Data;
-using System.Data.SqlClient;
+using System.Drawing;
+using System.Web;
+using System.Web.UI;
 
 namespace QueueSense
 {
     public partial class Register : Page
     {
-        register_bl register_Bl;
-        business_bl biz_Bl;
-        category_bl cat_Bl;
-        string path, fnm;
-        DataSet ds;
-        SqlConnection con;
-        SqlDataAdapter da;
+        private category_bl cat_Bl;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            security_email_helper.BindPageSecurity(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            startcon();
+            security_email_helper.ApplyNoCacheHeaders(Response);
             if (!IsPostBack)
             {
                 fillCategory();
             }
         }
 
-        void startcon()
-        {
-            register_Bl = new register_bl();
-            register_Bl.getcon();
-
-            biz_Bl = new business_bl();
-            biz_Bl.getcon();
-
-            cat_Bl = new category_bl();
-            cat_Bl.getcon();
-        }
-
-        bool imageUpload()
-        {
-            fnm = "";
-            if (flpimg.HasFile)
-            {
-                path = Path.GetExtension(flpimg.FileName).ToLower();
-                if (path == ".png" || path == ".jpg" || path == ".jpeg" || path == ".webp" || path == ".gif")
-                {
-                    string folder = Server.MapPath("~/image_upload/");
-                    if (!Directory.Exists(folder))
-                    {
-                        Directory.CreateDirectory(folder);
-                    }
-                    string fileName = DateTime.Now.ToString("yyyyMMddHHmmssfff") + "_" + Path.GetFileName(flpimg.FileName).Replace(" ", "_");
-                    fnm = "image_upload/" + fileName;
-                    flpimg.SaveAs(Server.MapPath("~/" + fnm));
-                    return true;
-                }
-                else
-                {
-                    lblMsg.Text = "Please select only png, jpg, jpeg, webp or gif image file.";
-                    lblMsg.ForeColor = System.Drawing.Color.Red;
-                    return false;
-                }
-            }
-            return true;
-        }
-
         void fillCategory()
         {
-            ds = cat_Bl.selectActive();
-            if (ds.Tables[0].Rows.Count > 0)
+            cat_Bl = new category_bl();
+            DataSet ds = cat_Bl.selectActive();
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 ddlBizCategory.DataSource = ds;
                 ddlBizCategory.DataTextField = "CategoryName";
-                ddlBizCategory.DataValueField = "CategoryName";
+                ddlBizCategory.DataValueField = "Id";
                 ddlBizCategory.DataBind();
             }
         }
 
         protected void btnRegister_Click(object sender, EventArgs e)
         {
-            startcon();
+            if (!security_email_helper.ValidateCsrf(this))
+            {
+                ShowMessage("Security verification failed. Please refresh the page and try again.", false);
+                return;
+            }
 
             try
             {
-                settings_bl st = new settings_bl();
-                st.getcon();
+                var st = new settings_bl();
                 DataSet dsSt = st.select();
                 if (dsSt.Tables.Count > 0 && dsSt.Tables[0].Rows.Count > 0)
                 {
                     if (!Convert.ToBoolean(dsSt.Tables[0].Rows[0]["AllowRegistrations"]))
                     {
-                        lblMsg.Text = "New registrations are currently disabled by Admin.";
-                        lblMsg.ForeColor = System.Drawing.Color.Red;
+                        ShowMessage("New registrations are currently disabled by Admin.", false);
                         return;
                     }
                 }
             }
             catch { }
 
-            string pass = (txtPassword.Text ?? "").Trim();
-            string cpass = (txtConfirmPassword.Text ?? "").Trim();
+            string fullName = (txtFullName.Text ?? "").Trim();
+            string email = (txtEmail.Text ?? "").Trim().ToLowerInvariant();
+            string phone = (txtPhone.Text ?? "").Trim();
+            string pass = txtPassword.Text ?? "";
+            string cpass = txtConfirmPassword.Text ?? "";
+
+            if (fullName.Length < 2 || fullName.Length > 100)
+            {
+                ShowMessage("Full name must be between 2 and 100 characters.", false);
+                return;
+            }
+            if (!security_email_helper.IsValidEmail(email))
+            {
+                ShowMessage("Please enter a valid email address.", false);
+                return;
+            }
+            if (!security_email_helper.IsValidPhone(phone))
+            {
+                ShowMessage("Please enter a valid phone number (7 to 15 digits).", false);
+                return;
+            }
+            string passErr;
+            if (!security_email_helper.IsStrongPassword(pass, out passErr))
+            {
+                ShowMessage(passErr, false);
+                return;
+            }
             if (pass != cpass)
             {
-                lblMsg.Text = "Password and Confirm Password do not match!";
-                lblMsg.ForeColor = System.Drawing.Color.Red;
+                ShowMessage("Password and Confirm Password do not match.", false);
                 return;
             }
 
-            if (!imageUpload())
+            var reg = new register_bl();
+            if (reg.emailExistsAnyRole(email))
             {
+                ShowMessage("An account with this email address already exists. Please sign in or use Forgot Password.", false);
                 return;
             }
 
-            lblMsg.ForeColor = System.Drawing.Color.Empty;
+            string savedImagePath = "";
+            if (flpimg.HasFile)
+            {
+                string uploadErr;
+                if (!security_email_helper.ValidateAndSaveImage(flpimg.PostedFile, Server, out savedImagePath, out uploadErr))
+                {
+                    ShowMessage(uploadErr, false);
+                    return;
+                }
+            }
 
             if (hfRole.Value == "business")
             {
-                con = biz_Bl.getcon();
-                int cid = 0;
-                if (ddlBizCategory.SelectedItem != null)
+                string bizName = (txtBizName.Text ?? "").Trim();
+                string bizAddress = (txtBizAddress.Text ?? "").Trim();
+                int capacity;
+                if (bizName.Length < 2)
                 {
-                    string safeCat = ddlBizCategory.SelectedItem.Text.Replace("'", "''");
-                    da = new SqlDataAdapter("select Id from Category where CategoryName='" + safeCat + "'", con);
-                    ds = new DataSet();
-                    da.Fill(ds);
-                    if (ds.Tables[0].Rows.Count > 0)
-                    {
-                        ViewState["cid"] = ds.Tables[0].Rows[0][0].ToString();
-                        cid = Convert.ToInt32(ViewState["cid"]);
-                    }
+                    ShowMessage("Please enter a valid business name.", false);
+                    return;
+                }
+                if (bizAddress.Length < 4)
+                {
+                    ShowMessage("Please enter the business address.", false);
+                    return;
+                }
+                if (!int.TryParse((txtBizCapacity.Text ?? "").Trim(), out capacity) || capacity < 5 || capacity > 500)
+                {
+                    ShowMessage("Hall capacity must be a number between 5 and 500.", false);
+                    return;
                 }
 
-                biz_Bl.insert(
+                int cid = 0;
+                string catName = "";
+                if (ddlBizCategory.SelectedItem != null)
+                {
+                    int.TryParse(ddlBizCategory.SelectedValue, out cid);
+                    catName = ddlBizCategory.SelectedItem.Text;
+                }
+                if (cid <= 0 || string.IsNullOrEmpty(catName))
+                {
+                    ShowMessage("Please select an active category.", false);
+                    return;
+                }
+
+                var biz = new business_bl();
+                biz.insert(
                     cid,
-                    txtFullName.Text.Trim(),
-                    txtPhone.Text.Trim(),
-                    txtEmail.Text.Trim(),
-                    txtBizName.Text.Trim(),
-                    ddlBizCategory.SelectedValue,
-                    txtBizAddress.Text.Trim(),
-                    txtBizCapacity.Text.Trim(),
-                    txtBizOpen.Text.Trim(),
-                    txtBizClose.Text.Trim(),
+                    fullName,
+                    phone,
+                    email,
+                    bizName,
+                    catName,
+                    bizAddress,
+                    capacity.ToString(),
+                    (txtBizOpen.Text ?? "08:00 AM").Trim(),
+                    (txtBizClose.Text ?? "08:00 PM").Trim(),
                     pass,
                     "Pending",
-                    fnm
+                    savedImagePath
                 );
 
-                notification_bl notif = new notification_bl();
-                notif.getcon();
-                notif.insert("admin", "Superadmin", "New Business Registration", txtBizName.Text.Trim() + " (" + ddlBizCategory.SelectedValue + ") registered and is pending approval.", "info");
+                var notif = new notification_bl();
+                notif.insert("admin", "Superadmin", "New Business Registration", bizName + " (" + catName + ") registered and is pending approval.", "info");
 
-                lblMsg.Text = "Business Registered Successfully! Waiting for Admin approval.";
+                ShowMessage("Business registered successfully! Your account is pending Admin approval.", true);
+                clear();
             }
             else
             {
-                register_Bl.insert(
-                    txtFullName.Text.Trim(),
-                    txtEmail.Text.Trim(),
-                    txtPhone.Text.Trim(),
-                    pass,
-                    fnm
-                );
+                int newUserId;
+                string regError;
+                if (!reg.registerUser(fullName, email, phone, pass, savedImagePath, false, null, null, out newUserId, out regError))
+                {
+                    ShowMessage(regError, false);
+                    return;
+                }
 
-                notification_bl notif = new notification_bl();
-                notif.getcon();
-                notif.insert("admin", "Superadmin", "New User Registered", txtFullName.Text.Trim() + " (" + txtEmail.Text.Trim() + ") created an account.", "info");
+                var notif = new notification_bl();
+                notif.insert("admin", "Superadmin", "New User Registered", fullName + " (" + email + ") created an account.", "info");
+                notif.insertForUser(email, fullName, "Welcome to QueueSense", "Your account is active. You can now explore businesses and generate queue tokens.", "success");
 
-                lblMsg.Text = "Registration successful! Record inserted in database.";
+                clear();
+                ShowMessage("Registration successful! You can now sign in with your email and password.", true);
             }
+        }
 
-            clear();
+        private void ShowMessage(string msg, bool isSuccess)
+        {
+            lblMsg.Text = HttpUtility.HtmlEncode(msg);
+            lblMsg.ForeColor = isSuccess ? Color.FromArgb(4, 120, 87) : Color.FromArgb(185, 28, 28);
         }
 
         void clear()

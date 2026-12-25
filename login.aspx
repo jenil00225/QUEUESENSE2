@@ -68,15 +68,22 @@
           <p class="text-xs sm:text-sm text-slate-500 mt-1">Enter your account email and password to continue.</p>
         </div>
 
+        <asp:Panel ID="pnlStatus" runat="server" Visible="false" CssClass="p-3 rounded-lg border text-xs font-medium">
+          <asp:Label ID="lblStatus" runat="server"></asp:Label>
+        </asp:Panel>
+
         <form id="form1" runat="server" class="space-y-4">
           <div>
             <label for="txtEmail" class="qs-label">Email Address</label>
-            <asp:TextBox ID="txtEmail" runat="server" TextMode="Email" required="required" placeholder="name@company.com" CssClass="qs-input"></asp:TextBox>
+            <asp:TextBox ID="txtEmail" runat="server" TextMode="Email" required="required" autocomplete="email" placeholder="name@company.com" CssClass="qs-input"></asp:TextBox>
           </div>
 
           <div>
-            <label for="txtPassword" class="qs-label">Password</label>
-            <asp:TextBox ID="txtPassword" runat="server" TextMode="Password" required="required" placeholder="Enter your password" CssClass="qs-input"></asp:TextBox>
+            <div class="flex items-center justify-between mb-1">
+              <label for="txtPassword" class="qs-label mb-0">Password</label>
+              <a href="forgot-password.aspx" class="text-xs font-semibold text-blue-600 hover:underline">Forgot password?</a>
+            </div>
+            <asp:TextBox ID="txtPassword" runat="server" TextMode="Password" required="required" autocomplete="current-password" placeholder="Enter your password" CssClass="qs-input"></asp:TextBox>
           </div>
 
           <asp:CheckBox ID="chkRemember" runat="server" Text="Keep me signed in on this device" CssClass="flex items-center gap-2 text-xs text-slate-600 font-medium cursor-pointer [&>input]:w-4 [&>input]:h-4 [&>input]:accent-blue-600 [&>input]:rounded [&>input]:cursor-pointer" />

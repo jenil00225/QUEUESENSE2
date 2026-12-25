@@ -3,8 +3,19 @@
  */
 
 const UI = {
+  _esc(val) {
+    return String(val == null ? '' : val)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  },
+
   // --- GLOBAL PUBLIC NAVBAR ---
   renderNavbar(activePage = '', rootPrefix = '', loggedInUser = '', userRole = 'user') {
+    const safeUser = UI._esc(loggedInUser);
+    const safeInitial = UI._esc(loggedInUser ? loggedInUser.charAt(0).toUpperCase() : '');
     const dashboardHref = userRole === 'admin'
       ? `${rootPrefix}admin/dashboard.aspx`
       : (userRole === 'business' ? `${rootPrefix}business/dashboard.aspx` : `${rootPrefix}user/dashboard.aspx`);
@@ -43,9 +54,9 @@ const UI = {
               ${loggedInUser ? `
                 <a href="${dashboardHref}" class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-800 text-xs font-semibold hover:bg-slate-200/70 transition-colors">
                   <span class="w-5 h-5 rounded-md bg-blue-600 text-white flex items-center justify-center font-bold text-[10px]">
-                    ${loggedInUser.charAt(0).toUpperCase()}
+                    ${safeInitial}
                   </span>
-                  <span class="max-w-[130px] truncate">${loggedInUser}</span>
+                  <span class="max-w-[130px] truncate">${safeUser}</span>
                 </a>
                 <a href="${rootPrefix}login.aspx?action=logout" class="qs-btn qs-btn-outline py-1.5 px-3 text-xs text-rose-600 border-slate-200 hover:bg-rose-50 hover:border-rose-200">Sign Out</a>
               ` : `
@@ -69,7 +80,7 @@ const UI = {
               `).join('')}
               <div class="pt-3 mt-1 border-t border-slate-100 flex flex-col gap-2">
                 ${loggedInUser ? `
-                  <a href="${dashboardHref}" class="qs-btn qs-btn-outline py-2 text-xs">Open Dashboard (${loggedInUser})</a>
+                  <a href="${dashboardHref}" class="qs-btn qs-btn-outline py-2 text-xs">Open Dashboard (${safeUser})</a>
                   <a href="${rootPrefix}login.aspx?action=logout" class="qs-btn qs-btn-outline py-2 text-xs text-rose-600">Sign Out</a>
                 ` : `
                   <a href="${rootPrefix}login.aspx" class="qs-btn qs-btn-outline py-2 text-xs">Sign In</a>
@@ -85,6 +96,9 @@ const UI = {
 
   // --- SHARED RESPONSIVE WORKSPACE SIDEBAR ---
   _renderPortalSidebar({ roleLabel, displayName, accentClass, activeItem, navItems, rootPrefix }) {
+    const safeName = UI._esc(displayName);
+    const safeRole = UI._esc(roleLabel);
+    const safeInitial = UI._esc(displayName ? displayName.charAt(0).toUpperCase() : '?');
     return `
       <div id="qsSidebarBackdrop" onclick="UI.closeSidebar()" class="fixed inset-0 bg-slate-950/50 z-40 hidden lg:hidden"></div>
       <aside id="qsSidebarRail" class="fixed inset-y-0 left-0 z-50 w-64 bg-slate-900 text-slate-200 border-r border-slate-800 flex flex-col shrink-0 h-screen -translate-x-full lg:translate-x-0 lg:sticky lg:top-0 transition-transform duration-200 ease-out">
@@ -96,7 +110,7 @@ const UI = {
             </div>
             <div>
               <span class="qs-heading font-bold text-base tracking-tight text-white block leading-none">QueueSense</span>
-              <span class="text-[11px] text-slate-400 font-medium block mt-0.5">${roleLabel}</span>
+              <span class="text-[11px] text-slate-400 font-medium block mt-0.5">${safeRole}</span>
             </div>
           </a>
           <button type="button" onclick="UI.closeSidebar()" aria-label="Close sidebar" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800">
@@ -107,11 +121,11 @@ const UI = {
         <!-- Account Summary -->
         <div class="px-4 py-3 mx-3 mt-3 bg-slate-800/60 border border-slate-800 rounded-lg flex items-center gap-3 shrink-0">
           <div class="w-8 h-8 rounded-lg ${accentClass} text-white flex items-center justify-center font-bold text-xs shrink-0">
-            ${displayName.charAt(0).toUpperCase()}
+            ${safeInitial}
           </div>
           <div class="min-w-0">
-            <p class="text-[13px] font-semibold text-white truncate">${displayName}</p>
-            <p class="text-[11px] text-slate-400 truncate">${roleLabel}</p>
+            <p class="text-[13px] font-semibold text-white truncate">${safeName}</p>
+            <p class="text-[11px] text-slate-400 truncate">${safeRole}</p>
           </div>
         </div>
 
