@@ -11,6 +11,13 @@ obj/
 # SAP Crystal Reports generated viewer client assets
 aspnet_client/
 
+# Local secrets & dev email pickup output
+Web.secrets.config
+App_Data/mail_pickup/
+*.bak
+*.mdf.bak
+*.ldf.bak
+
 # Windows & OS clutter
 Thumbs.db
 ehthumbs.db
