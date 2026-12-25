@@ -1,0 +1,8 @@
+# QueueSense EditorConfig — preserves MY_CODING_STANDARD.md naming conventions
+root = true
+
+[*.cs]
+# Allow lowercase method/class names from the 3T_Employee reference coding standard (getcon, startcon, insert, select, etc.)
+dotnet_diagnostic.IDE1006.severity = none
+dotnet_diagnostic.IDE0044.severity = suggestion
+dotnet_diagnostic.IDE0059.severity = suggestion
