@@ -1,0 +1,18 @@
+# Visual Studio & Build Artifacts
+.vs/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.cache
+
+# SAP Crystal Reports generated viewer client assets
+aspnet_client/
+
+# Windows & OS clutter
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
