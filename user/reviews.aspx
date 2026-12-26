@@ -14,19 +14,18 @@
 <body class="bg-slate-50 text-slate-900 min-h-screen flex">
 
   <form id="form1" runat="server" class="flex flex-1 min-h-screen w-full">
-    <div id="userSidebarContainer" class="shrink-0" data-user="<%= Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "") %>"></div>
+    <div id="userSidebarContainer" class="shrink-0" data-user="<%= HttpUtility.HtmlAttributeEncode(Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "")) %>"></div>
 
     <div class="flex-1 flex flex-col min-h-screen overflow-y-auto min-w-0">
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Reviews &amp; Ratings</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Rate your service experience and read responses from venues</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Rate your service experience and read venue responses</p>
         </div>
       </header>
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
 
-        <!-- Write Review Card -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
           <div class="border-b border-slate-100 pb-3">
             <h2 class="text-sm sm:text-base font-bold text-slate-900">Write a Review</h2>
@@ -39,8 +38,8 @@
               <asp:DropDownList ID="drpbiz" runat="server" CssClass="qs-select"></asp:DropDownList>
             </div>
             <div>
-              <label class="qs-label">Your Name / Email</label>
-              <asp:TextBox ID="txtunm" runat="server" placeholder="Enter your name" CssClass="qs-input"></asp:TextBox>
+              <label class="qs-label">Author (Your Account)</label>
+              <asp:TextBox ID="txtunm" runat="server" ReadOnly="true" CssClass="qs-input bg-slate-50 text-slate-600 cursor-not-allowed"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Rating</label>
@@ -56,16 +55,15 @@
 
           <div>
             <label class="qs-label">Review Comment</label>
-            <asp:TextBox ID="txtcmt" runat="server" placeholder="Share how fast the queue moved and your overall experience..." CssClass="qs-input"></asp:TextBox>
+            <asp:TextBox ID="txtcmt" runat="server" MaxLength="300" placeholder="Share how fast the queue moved and your overall experience..." CssClass="qs-input"></asp:TextBox>
           </div>
 
           <div class="flex flex-wrap items-center gap-4 pt-1">
             <asp:Button ID="Button1" runat="server" Text="Submit Review" OnClick="Button1_Click" CssClass="qs-btn qs-btn-primary text-xs px-5 py-2.5" />
-            <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold text-emerald-700"></asp:Label>
+            <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold"></asp:Label>
           </div>
         </div>
 
-        <!-- Reviews Table -->
         <div class="qs-panel overflow-hidden">
           <div class="px-5 py-4 border-b border-slate-200">
             <h3 class="text-sm font-bold text-slate-900">Your Reviews &amp; Business Replies</h3>
@@ -74,45 +72,24 @@
           <div class="overflow-x-auto">
             <asp:GridView ID="GridView1" runat="server" AutoGenerateColumns="False" OnRowCommand="GridView1_RowCommand" GridLines="None" CssClass="qs-table">
               <Columns>
-                <asp:TemplateField HeaderText="ID">
-                  <ItemStyle CssClass="qs-mono text-slate-500" />
-                  <ItemTemplate>
-                    <asp:Label ID="Label1" runat="server" Text='<%# Eval("Id") %>'></asp:Label>
-                  </ItemTemplate>
-                </asp:TemplateField>
-
                 <asp:TemplateField HeaderText="Business">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
-                  <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("BusinessName") %>'></asp:Label>
-                  </ItemTemplate>
-                </asp:TemplateField>
-
-                <asp:TemplateField HeaderText="Author">
-                  <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("UserName") %>'></asp:Label>
-                  </ItemTemplate>
+                  <ItemTemplate><%# HttpUtility.HtmlEncode(Eval("BusinessName").ToString()) %></ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Rating">
                   <ItemStyle CssClass="font-semibold text-amber-600 tabular-nums whitespace-nowrap" />
-                  <ItemTemplate>
-                    <span><%# Eval("Rating") %> ★</span>
-                  </ItemTemplate>
+                  <ItemTemplate><%# HttpUtility.HtmlEncode(Eval("Rating").ToString()) %> / 5</ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Comment">
                   <ItemStyle CssClass="max-w-xs" />
-                  <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("Comment") %>'></asp:Label>
-                  </ItemTemplate>
+                  <ItemTemplate><%# HttpUtility.HtmlEncode(Eval("Comment").ToString()) %></ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Business Reply">
                   <ItemStyle CssClass="text-teal-700 font-medium max-w-xs" />
-                  <ItemTemplate>
-                    <asp:Label ID="Label5" runat="server" Text='<%# Eval("Reply") %>'></asp:Label>
-                  </ItemTemplate>
+                  <ItemTemplate><%# HttpUtility.HtmlEncode(Eval("Reply").ToString()) %></ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Actions">
@@ -124,6 +101,9 @@
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>
+              <EmptyDataTemplate>
+                <div class="py-10 text-center text-slate-500 text-xs">No reviews submitted yet.</div>
+              </EmptyDataTemplate>
             </asp:GridView>
           </div>
         </div>

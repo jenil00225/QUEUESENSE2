@@ -1,259 +1,301 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
+using System;
+using System.Data;
+using System.Drawing;
 using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using System.Data;
-using System.Data.SqlClient;
 
 namespace QueueSense.User
 {
-    public partial class MyQueue : System.Web.UI.Page
+    public partial class MyQueue : Page
     {
-        queue_bl emp;
-        business_bl biz;
-        counter_bl cnt;
-        crowd_bl crd;
-        DataSet ds;
+        protected global::System.Web.UI.WebControls.Panel pnlDemoBlock;
+        protected global::System.Web.UI.WebControls.Panel pnlBizStatus;
+        protected global::System.Web.UI.WebControls.Label lblBizQueueState;
+        protected global::System.Web.UI.WebControls.Label lblBizNowServing;
+        protected global::System.Web.UI.WebControls.Label lblBizWaiting;
+        protected global::System.Web.UI.WebControls.Label lblBizEta;
+        protected global::System.Web.UI.WebControls.Panel pnlPausedWarning;
+        protected global::System.Web.UI.WebControls.Label lblPausedReason;
+        protected global::System.Web.UI.WebControls.LinkButton btnRefresh;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            security_email_helper.BindPageSecurity(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            startcon();
             if (!IsPostBack)
             {
+                string uEmail = Session["unm"] as string ?? "";
+                int uid = resolveUserId(uEmail);
+                if (uid <= 0 || uEmail == "")
+                {
+                    Response.Redirect("~/login.aspx", true);
+                    return;
+                }
+
+                bool isDemo = Session["is_demo"] != null && Convert.ToBoolean(Session["is_demo"]);
+                pnlDemoBlock.Visible = isDemo;
+                Button1.Enabled = !isDemo;
+                txtcnm.Text = Session["name"] != null ? Session["name"].ToString() : uEmail;
+
                 fillBusiness();
-                if (Request.QueryString["biz"] != null && drpbiz.Items.FindByValue(Request.QueryString["biz"]) != null)
-                {
-                    drpbiz.SelectedValue = Request.QueryString["biz"];
-                }
-                fillServices();
-                if (Session["name"] != null)
-                {
-                    txtcnm.Text = Session["name"].ToString();
-                }
-                else if (Session["unm"] != null)
-                {
-                    txtcnm.Text = Session["unm"].ToString();
-                }
+                selectBusinessFromQueryString();
+                fillServicesAndStatus();
+                selectServiceFromQueryString();
                 fillGrid();
             }
         }
 
-        void startcon()
+        int resolveUserId(string email)
         {
-            emp = new queue_bl();
-            emp.getcon();
-
-            biz = new business_bl();
-            biz.getcon();
-
-            cnt = new counter_bl();
-            cnt.getcon();
-
-            crd = new crowd_bl();
-            crd.getcon();
+            if (Session["uid"] != null)
+            {
+                int uid;
+                if (int.TryParse(Session["uid"].ToString(), out uid) && uid > 0) return uid;
+            }
+            if (!string.IsNullOrEmpty(email))
+            {
+                var reg = new register_bl();
+                DataSet ds = reg.selectbyEmail(email);
+                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
+                {
+                    int uid = Convert.ToInt32(ds.Tables[0].Rows[0]["Id"]);
+                    Session["uid"] = uid;
+                    return uid;
+                }
+            }
+            return 0;
         }
 
         void fillBusiness()
         {
-            ds = biz.selectActiveExplore();
-            if (ds.Tables[0].Rows.Count == 0)
-            {
-                ds = biz.select();
-            }
-            if (ds.Tables[0].Rows.Count > 0)
+            var biz = new business_bl();
+            DataSet ds = biz.selectActiveExplore();
+            drpbiz.Items.Clear();
+
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 drpbiz.DataSource = ds;
                 drpbiz.DataTextField = "BusinessName";
-                drpbiz.DataValueField = "BusinessName";
+                drpbiz.DataValueField = "Id";
                 drpbiz.DataBind();
             }
             else
             {
-                drpbiz.Items.Clear();
+                drpbiz.Items.Add(new ListItem("No active businesses available", "0"));
+                Button1.Enabled = false;
             }
         }
 
-        void addServiceUnique(string serviceName)
+        void selectBusinessFromQueryString()
         {
-            string val = (serviceName ?? "").Trim();
-            if (val == "") return;
-
-            foreach (ListItem item in drpsrv.Items)
+            int qsBizId;
+            if (Request.QueryString["bizId"] != null && int.TryParse(Request.QueryString["bizId"], out qsBizId))
             {
-                if (item.Value.Equals(val, StringComparison.OrdinalIgnoreCase))
-                {
-                    return;
-                }
+                ListItem item = drpbiz.Items.FindByValue(qsBizId.ToString());
+                if (item != null) drpbiz.SelectedValue = item.Value;
+                return;
             }
-            drpsrv.Items.Add(val);
-        }
 
-        void fillServices()
-        {
-            drpsrv.Items.Clear();
-
-            string selectedBiz = drpbiz.SelectedValue;
-            if (!string.IsNullOrEmpty(selectedBiz))
+            string qsBizName = (Request.QueryString["biz"] ?? "").Trim();
+            if (!string.IsNullOrEmpty(qsBizName))
             {
-                ds = cnt.selectbyBusiness(selectedBiz);
-                for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
+                foreach (ListItem item in drpbiz.Items)
                 {
-                    string st = ds.Tables[0].Rows[i]["Status"].ToString();
-                    if (st.Equals("Active", StringComparison.OrdinalIgnoreCase))
+                    if (item.Text.Equals(qsBizName, StringComparison.OrdinalIgnoreCase))
                     {
-                        addServiceUnique(ds.Tables[0].Rows[i]["ServiceName"].ToString());
+                        drpbiz.SelectedValue = item.Value;
+                        break;
                     }
                 }
             }
+        }
 
-            // Common counters/services available for every business
-            string[] commonServices = {
-                "Cashier",
-                "Billing & Insurance Desk",
-                "General Inquiry & Help Desk",
-                "Document Verification"
-            };
-            foreach (string csrv in commonServices)
+        void selectServiceFromQueryString()
+        {
+            string qsSrv = (Request.QueryString["srv"] ?? "").Trim();
+            if (!string.IsNullOrEmpty(qsSrv))
             {
-                addServiceUnique(csrv);
+                foreach (ListItem item in drpsrv.Items)
+                {
+                    if (item.Value.Equals(qsSrv, StringComparison.OrdinalIgnoreCase))
+                    {
+                        drpsrv.SelectedValue = item.Value;
+                        break;
+                    }
+                }
             }
+        }
+
+        void fillServicesAndStatus()
+        {
+            drpsrv.Items.Clear();
+            pnlBizStatus.Visible = false;
+            pnlPausedWarning.Visible = false;
+
+            bool isDemo = Session["is_demo"] != null && Convert.ToBoolean(Session["is_demo"]);
+            int bizId;
+            if (!int.TryParse(drpbiz.SelectedValue, out bizId) || bizId <= 0)
+            {
+                drpsrv.Items.Add(new ListItem("No service available", ""));
+                Button1.Enabled = false;
+                return;
+            }
+
+            var biz = new business_bl();
+            string bizName = drpbiz.SelectedItem != null ? drpbiz.SelectedItem.Text : "";
+
+            // Only real active services offered by this business (no hardcoded fallback)
+            DataTable services = biz.getBusinessActiveServices(bizId, bizName);
+            foreach (DataRow row in services.Rows)
+            {
+                string svc = row["ServiceName"].ToString().Trim();
+                if (svc != "" && drpsrv.Items.FindByValue(svc) == null)
+                {
+                    drpsrv.Items.Add(new ListItem(svc, svc));
+                }
+            }
+
+            bool hasServices = drpsrv.Items.Count > 0;
+            if (!hasServices)
+            {
+                drpsrv.Items.Add(new ListItem("No active services offered", ""));
+            }
+
+            DataRow state = biz.getQueueOperationalState(bizId);
+            bool isPaused = false;
+            if (state != null)
+            {
+                isPaused = Convert.ToBoolean(state["IsQueuePaused"]);
+                string reason = state["QueuePausedReason"].ToString();
+
+                lblBizQueueState.Text = isPaused ? "Paused" : "Open";
+                lblBizQueueState.CssClass = isPaused ? "font-bold text-amber-700" : "font-bold text-emerald-700";
+                lblBizNowServing.Text = HttpUtility.HtmlEncode(state["NowServingToken"].ToString());
+                lblBizWaiting.Text = state["WaitingCount"].ToString();
+                lblBizEta.Text = HttpUtility.HtmlEncode(state["EstimatedWaitDisplay"].ToString());
+                pnlBizStatus.Visible = true;
+
+                if (isPaused)
+                {
+                    lblPausedReason.Text = HttpUtility.HtmlEncode("Queue paused by staff: " + (reason != "" ? reason : "New tokens cannot be issued until the queue resumes."));
+                    pnlPausedWarning.Visible = true;
+                }
+            }
+
+            Button1.Enabled = !isDemo && hasServices && !isPaused;
         }
 
         protected void drpbiz_SelectedIndexChanged(object sender, EventArgs e)
         {
-            fillServices();
-        }
-
-        void clear()
-        {
-            txtcnm.Text = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
-            if (drpbiz.Items.Count > 0) drpbiz.SelectedIndex = 0;
-            fillServices();
+            lblMsg.Text = "";
+            fillServicesAndStatus();
         }
 
         void fillGrid()
         {
-            startcon();
-            string uName = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
-            if (uName != "")
-            {
-                GridView1.DataSource = emp.selectbyUser(uName);
-            }
-            else
-            {
-                GridView1.DataSource = emp.select();
-            }
+            string uEmail = Session["unm"] as string ?? "";
+            int uid = resolveUserId(uEmail);
+            bool isDemo = Session["is_demo"] != null && Convert.ToBoolean(Session["is_demo"]);
+
+            var q = new queue_bl();
+            GridView1.DataSource = q.selectByUserAccount(uid, uEmail, isDemo, "all");
             GridView1.DataBind();
 
-            GridViewCrowd.DataSource = crd.select();
+            var crd = new crowd_bl();
+            GridViewCrowd.DataSource = crd.selectActiveBusinessesOnly();
             GridViewCrowd.DataBind();
         }
 
-        void fillText()
+        protected void btnRefresh_Click(object sender, EventArgs e)
         {
-            startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
-            string bnm = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-            if (drpbiz.Items.FindByValue(bnm) != null)
-            {
-                drpbiz.SelectedValue = bnm;
-            }
-            fillServices();
-            string srv = ds.Tables[0].Rows[0]["ServiceName"].ToString();
-            addServiceUnique(srv);
-            if (drpsrv.Items.FindByValue(srv) != null)
-            {
-                drpsrv.SelectedValue = srv;
-            }
-            txtcnm.Text = ds.Tables[0].Rows[0]["CustomerName"].ToString();
-            ViewState["tkn"] = ds.Tables[0].Rows[0]["TokenNumber"].ToString();
-            ViewState["st"] = ds.Tables[0].Rows[0]["Status"].ToString();
-            ViewState["tm"] = ds.Tables[0].Rows[0]["JoinedTime"].ToString();
+            fillServicesAndStatus();
+            fillGrid();
         }
 
         protected void GridView1_RowCommand(object sender, GridViewCommandEventArgs e)
         {
-            if (e.CommandName == "cmd_edt")
+            if (!security_email_helper.ValidateCsrf(this))
             {
-                int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = e.CommandArgument;
-                Button1.Text = "Update Token";
-                fillText();
+                ShowMsg("Security verification failed. Please refresh the page.", false);
+                return;
             }
-            else
+
+            if (e.CommandName == "cmd_cancel")
             {
-                int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = id;
-                emp.delete(Convert.ToInt16(ViewState["id"]));
+                int tokenId;
+                if (!int.TryParse(e.CommandArgument.ToString(), out tokenId) || tokenId <= 0)
+                    return;
+
+                string uEmail = Session["unm"] as string ?? "";
+                int uid = resolveUserId(uEmail);
+                bool isDemo = Session["is_demo"] != null && Convert.ToBoolean(Session["is_demo"]);
+
+                var q = new queue_bl();
+                string err;
+                if (!q.cancelTokenByUser(tokenId, uid, uEmail, isDemo, "Cancelled by customer", out err))
+                {
+                    ShowMsg(err, false);
+                }
+                else
+                {
+                    ShowMsg("Token cancelled successfully. It remains in your visit history.", true);
+                }
+                fillServicesAndStatus();
                 fillGrid();
             }
         }
 
         protected void Button1_Click(object sender, EventArgs e)
         {
-            if (Button1.Text == "Book Queue Token")
+            if (!security_email_helper.ValidateCsrf(this))
             {
-                emp = new queue_bl();
-                emp.getcon();
-                ds = emp.select();
-                int nextNo = 101;
-                if (ds.Tables[0].Rows.Count > 0)
-                {
-                    nextNo = 101 + Convert.ToInt32(ds.Tables[0].Rows[0]["Id"]);
-                }
-                string prefix = "T-";
-                try
-                {
-                    settings_bl st = new settings_bl();
-                    st.getcon();
-                    DataSet dsSt = st.select();
-                    if (dsSt.Tables.Count > 0 && dsSt.Tables[0].Rows.Count > 0)
-                    {
-                        string dbPrefix = dsSt.Tables[0].Rows[0]["TokenPrefix"].ToString().Trim();
-                        if (dbPrefix != "") prefix = dbPrefix;
-                    }
-                }
-                catch { }
-                string tokenNo = prefix + nextNo.ToString();
-                string joinedTime = DateTime.Now.ToString("hh:mm tt");
-
-                emp.insert(
-                    tokenNo,
-                    txtcnm.Text,
-                    drpbiz.SelectedValue,
-                    drpsrv.SelectedValue,
-                    "Waiting",
-                    joinedTime
-                );
-
-                notification_bl notif = new notification_bl();
-                notif.getcon();
-                notif.insert("user", txtcnm.Text, "Queue Token Generated", "Token " + tokenNo + " booked at " + drpbiz.SelectedValue + " (" + drpsrv.SelectedValue + ").", "success");
-                notif.insert("business", drpbiz.SelectedValue, "New Customer in Queue", txtcnm.Text + " joined queue with Token " + tokenNo + " for " + drpsrv.SelectedValue + ".", "info");
-
-                lblMsg.Text = "Token " + tokenNo + " booked successfully!";
-                clear();
-                fillGrid();
+                ShowMsg("Security verification failed. Please refresh the page.", false);
+                return;
             }
-            else
+
+            string uEmail = Session["unm"] as string ?? "";
+            int uid = resolveUserId(uEmail);
+            string customerName = Session["name"] != null ? Session["name"].ToString() : uEmail;
+            bool isDemo = Session["is_demo"] != null && Convert.ToBoolean(Session["is_demo"]);
+
+            int bizId;
+            if (!int.TryParse(drpbiz.SelectedValue, out bizId) || bizId <= 0)
             {
-                emp.update(
-                    Convert.ToInt32(ViewState["id"]),
-                    ViewState["tkn"].ToString(),
-                    txtcnm.Text,
-                    drpbiz.SelectedValue,
-                    drpsrv.SelectedValue,
-                    ViewState["st"].ToString(),
-                    ViewState["tm"].ToString()
-                );
-                lblMsg.Text = "Token updated successfully!";
-                clear();
-                fillGrid();
-                Button1.Text = "Book Queue Token";
+                ShowMsg("Please select a valid active business.", false);
+                return;
             }
+
+            string serviceName = (drpsrv.SelectedValue ?? "").Trim();
+            if (string.IsNullOrEmpty(serviceName))
+            {
+                ShowMsg("Please select an available service.", false);
+                return;
+            }
+
+            var q = new queue_bl();
+            int tokenId;
+            string tokenNo;
+            string emailNote;
+            string err;
+            if (!q.createOnlineToken(uid, uEmail, customerName, isDemo, bizId, serviceName, out tokenId, out tokenNo, out emailNote, out err))
+            {
+                ShowMsg(err, false);
+                fillServicesAndStatus();
+                fillGrid();
+                return;
+            }
+
+            Response.Redirect("token-confirmation.aspx?id=" + tokenId + "&created=1", true);
+        }
+
+        private void ShowMsg(string message, bool isSuccess)
+        {
+            lblMsg.Text = HttpUtility.HtmlEncode(message);
+            lblMsg.ForeColor = isSuccess ? Color.FromArgb(4, 120, 87) : Color.FromArgb(185, 28, 28);
         }
     }
 }

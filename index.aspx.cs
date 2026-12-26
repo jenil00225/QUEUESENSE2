@@ -41,8 +41,7 @@ namespace QueueSense
             }
 
             q = new queue_bl();
-            q.getcon();
-            System.Data.DataSet dsQ = q.select();
+            System.Data.DataSet dsQ = q.selectProductionOnly();
             if (dsQ.Tables.Count > 0 && dsQ.Tables[0].Rows.Count > 0)
             {
                 HeroLatestToken = dsQ.Tables[0].Rows[0]["TokenNumber"].ToString();

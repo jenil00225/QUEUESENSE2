@@ -70,10 +70,12 @@
     <Content Include="business-details.aspx" />
     <Content Include="compare.aspx" />
     <Content Include="explore.aspx" />
+    <Content Include="forgot-password.aspx" />
     <Content Include="how-it-works.aspx" />
     <Content Include="index.aspx" />
     <Content Include="login.aspx" />
     <Content Include="register.aspx" />
+    <Content Include="reset-password.aspx" />
     <Content Include="admin\businesses.aspx" />
     <Content Include="admin\categories.aspx" />
     <Content Include="admin\complaints.aspx" />
@@ -96,6 +98,8 @@
     <Content Include="user\notifications.aspx" />
     <Content Include="user\profile.aspx" />
     <Content Include="user\reviews.aspx" />
+    <Content Include="user\token-confirmation.aspx" />
+    <Content Include="App_Data\migrations\001_user_module_additive.sql" />
     <Content Include="assets\css\styles.css" />
     <Content Include="assets\js\app.js" />
     <Content Include="assets\js\charts.js" />
@@ -122,6 +126,7 @@
       <DependentUpon>Global.asax</DependentUpon>
     </Compile>
     <Compile Include="crystal_report_helper.cs" />
+    <Compile Include="security_email_helper.cs" />
     <Compile Include="register_bl.cs" />
     <Compile Include="category_bl.cs" />
     <Compile Include="business_bl.cs" />
@@ -159,6 +164,20 @@
     </Compile>
     <Compile Include="explore.aspx.designer.cs">
       <DependentUpon>explore.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="forgot-password.aspx.cs">
+      <DependentUpon>forgot-password.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="forgot-password.aspx.designer.cs">
+      <DependentUpon>forgot-password.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="reset-password.aspx.cs">
+      <DependentUpon>reset-password.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="reset-password.aspx.designer.cs">
+      <DependentUpon>reset-password.aspx</DependentUpon>
     </Compile>
     <Compile Include="how-it-works.aspx.cs">
       <DependentUpon>how-it-works.aspx</DependentUpon>
@@ -314,6 +333,13 @@
     </Compile>
     <Compile Include="user\reviews.aspx.designer.cs">
       <DependentUpon>user\reviews.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="user\token-confirmation.aspx.cs">
+      <DependentUpon>user\token-confirmation.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
+    <Compile Include="user\token-confirmation.aspx.designer.cs">
+      <DependentUpon>user\token-confirmation.aspx</DependentUpon>
     </Compile>
   </ItemGroup>
   <PropertyGroup>
