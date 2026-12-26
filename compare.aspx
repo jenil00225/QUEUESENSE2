@@ -86,8 +86,8 @@
                 <div class="space-y-3">
                   <div class="flex items-start justify-between gap-3">
                     <div>
-                      <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 mb-1.5">
-                        <span><%# Eval("CatIcon") %></span> <%# Server.HtmlEncode(Eval("Category").ToString()) %>
+                      <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700 mb-1.5">
+                        <%# Server.HtmlEncode(Eval("Category").ToString()) %>
                       </span>
                       <h3 class="font-bold text-base text-slate-900 leading-snug"><%# Server.HtmlEncode(Eval("BusinessName").ToString()) %></h3>
                       <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-1"><%# Server.HtmlEncode(Eval("Address").ToString()) %></p>

@@ -481,7 +481,7 @@ namespace QueueSense
 
             // 2. Category
             AppendCriteriaRow(sb, "Category", items, recommended.Id,
-                b => HttpUtility.HtmlEncode((b.CatIcon != "" ? b.CatIcon + " " : "") + b.Category),
+                b => HttpUtility.HtmlEncode(b.Category),
                 b => false, "");
 
             // 3. Distance

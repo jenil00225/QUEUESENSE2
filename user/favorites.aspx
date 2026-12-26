@@ -35,9 +35,9 @@
                 <div class="relative h-40 w-full overflow-hidden bg-slate-100 flex items-center justify-center border-b border-slate-100">
                   <%# Eval("Image") != DBNull.Value && Eval("Image").ToString() != ""
                       ? "<img src='../" + Eval("Image") + "' alt='" + Eval("BusinessName") + "' class='w-full h-full object-cover' />"
-                      : "<span class='text-4xl'>" + Eval("CatIcon") + "</span>" %>
+                      : "<span class='text-sm font-semibold text-slate-400 px-3 text-center'>" + HttpUtility.HtmlEncode(Eval("BusinessName").ToString()) + "</span>" %>
                   <div class="absolute top-3 left-3">
-                    <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white/95 text-slate-800 border border-slate-200/80"><%# Eval("CatIcon") %> <%# Eval("Category") %></span>
+                    <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white/95 text-slate-800 border border-slate-200/80"><%# Eval("Category") %></span>
                   </div>
                   <div class="absolute top-3 right-3">
                     <asp:LinkButton ID="btnRemove" runat="server" CommandName="cmd_remove" CommandArgument='<%# Eval("FavId") %>' CssClass="px-2.5 py-1 rounded-md text-xs font-semibold bg-white/95 hover:bg-rose-50 text-rose-700 border border-rose-200">

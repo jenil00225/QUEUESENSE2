@@ -177,9 +177,8 @@
       <asp:Repeater ID="DataList1" runat="server" OnItemCommand="DataList1_ItemCommand">
         <ItemTemplate>
           <asp:LinkButton ID="LinkButton1" runat="server" CommandArgument='<%# Eval("Id") %>' CommandName="cmd_cid" CssClass="qs-card qs-card-interactive p-4 flex flex-col items-center justify-center text-center h-full">
-            <span class="text-2xl mb-2"><%# Eval("Icon") %></span>
-            <span class="text-[13px] font-semibold text-slate-800 line-clamp-1 block"><%# HttpUtility.HtmlEncode(Eval("CategoryName").ToString()) %></span>
-            <span class="text-[11px] text-slate-500 mt-0.5 tabular-nums block">Capacity: <%# Eval("Capacity") %></span>
+            <span class="text-[13px] font-semibold text-slate-800 line-clamp-2 block"><%# HttpUtility.HtmlEncode(Eval("CategoryName").ToString()) %></span>
+            <span class="text-[11px] text-slate-500 mt-1 tabular-nums block">Capacity: <%# Eval("Capacity") %></span>
           </asp:LinkButton>
         </ItemTemplate>
       </asp:Repeater>
@@ -210,10 +209,10 @@
               <div class="relative h-44 w-full overflow-hidden bg-slate-100 flex items-center justify-center border-b border-slate-100">
                 <%# Eval("Image") != DBNull.Value && Eval("Image").ToString() != ""
                     ? "<img src='" + Eval("Image") + "' alt='" + HttpUtility.HtmlAttributeEncode(Eval("BusinessName").ToString()) + "' class='w-full h-full object-cover' />"
-                    : "<span class='text-4xl'>" + Eval("CatIcon") + "</span>" %>
+                    : "<span class='text-sm font-semibold text-slate-400 px-3 text-center'>" + HttpUtility.HtmlEncode(Eval("BusinessName").ToString()) + "</span>" %>
                 <div class="absolute top-3 left-3">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-white/95 text-slate-800 border border-slate-200/80 shadow-xs">
-                    <span><%# Eval("CatIcon") %></span> <%# HttpUtility.HtmlEncode(Eval("Category").ToString()) %>
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-white/95 text-slate-800 border border-slate-200/80 shadow-xs">
+                    <%# HttpUtility.HtmlEncode(Eval("Category").ToString()) %>
                   </span>
                 </div>
               </div>

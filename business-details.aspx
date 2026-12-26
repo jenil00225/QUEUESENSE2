@@ -22,14 +22,14 @@
           <div class="relative h-64 sm:h-80 w-full bg-slate-900 flex items-center justify-center overflow-hidden">
             <%# Eval("Image") != DBNull.Value && Eval("Image").ToString() != ""
                 ? "<img src='" + Eval("Image") + "' alt='" + Eval("BusinessName") + "' class='w-full h-full object-cover' />"
-                : "<span class='text-5xl text-white'>" + Eval("CatIcon") + "</span>" %>
+                : "<span class='text-2xl font-bold tracking-tight text-slate-300'>" + HttpUtility.HtmlEncode(Eval("BusinessName").ToString()) + "</span>" %>
             <div class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/30 to-transparent"></div>
 
             <div class="absolute bottom-6 left-6 right-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-white">
               <div class="space-y-2">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white">
-                    <span><%# Eval("CatIcon") %></span> <%# Eval("Category") %>
+                  <span class="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white">
+                    <%# Eval("Category") %>
                   </span>
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white">
                     <%# Eval("Status") %>
