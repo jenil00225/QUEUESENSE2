@@ -27,13 +27,32 @@
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
 
-        <!-- Hidden booking controls preserved for code-behind compatibility; Track Queue is view/track only -->
-        <div class="hidden" aria-hidden="true">
-          <asp:DropDownList ID="drpbiz" runat="server" AutoPostBack="True" OnSelectedIndexChanged="drpbiz_SelectedIndexChanged"></asp:DropDownList>
-          <asp:TextBox ID="txtcnm" runat="server" ReadOnly="true"></asp:TextBox>
-          <asp:DropDownList ID="drpsrv" runat="server"></asp:DropDownList>
-          <asp:Button ID="Button1" runat="server" Text="Book Queue Token" OnClick="Button1_Click" />
-        </div>
+        <!-- Shown only when joining a venue (?biz=...) or editing a waiting token -->
+        <asp:Panel ID="pnlBookToken" runat="server" Visible="false" CssClass="qs-panel p-5 sm:p-6 space-y-4">
+          <div class="border-b border-slate-100 pb-3">
+            <h2 class="text-sm sm:text-base font-bold text-slate-900">Join Queue &amp; Generate Token</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Confirm your venue and service counter to generate your queue token.</p>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label class="qs-label">Venue / Business</label>
+              <asp:DropDownList ID="drpbiz" runat="server" AutoPostBack="True" OnSelectedIndexChanged="drpbiz_SelectedIndexChanged" CssClass="qs-select"></asp:DropDownList>
+            </div>
+            <div>
+              <label class="qs-label">Visitor Name</label>
+              <asp:TextBox ID="txtcnm" runat="server" ReadOnly="true" CssClass="qs-input bg-slate-50"></asp:TextBox>
+            </div>
+            <div>
+              <label class="qs-label">Service / Counter</label>
+              <asp:DropDownList ID="drpsrv" runat="server" CssClass="qs-select"></asp:DropDownList>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-4 pt-1">
+            <asp:Button ID="Button1" runat="server" Text="Book Queue Token" OnClick="Button1_Click" CssClass="qs-btn qs-btn-primary text-xs px-5 py-2.5" />
+          </div>
+        </asp:Panel>
         <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold text-emerald-700 block"></asp:Label>
 
         <!-- Booked Tokens Table -->

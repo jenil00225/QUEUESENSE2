@@ -350,7 +350,11 @@ namespace QueueSense
 
         public DataSet GetAllCrowdRecords()
         {
-            return Query("SELECT * FROM dbo.Crowd ORDER BY Id DESC");
+            return Query(
+                "SELECT Id, BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime, BusinessId FROM (" +
+                "  SELECT *, ROW_NUMBER() OVER (PARTITION BY LOWER(LTRIM(RTRIM(BusinessName))) ORDER BY Id DESC) AS rn " +
+                "  FROM dbo.Crowd" +
+                ") t WHERE t.rn = 1 ORDER BY Id DESC");
         }
 
         public DataSet GetAllQueues()

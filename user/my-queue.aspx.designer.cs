@@ -9,6 +9,7 @@ namespace QueueSense.User
     public partial class MyQueue
     {
         protected global::System.Web.UI.HtmlControls.HtmlForm form1;
+        protected global::System.Web.UI.WebControls.Panel pnlBookToken;
         protected global::System.Web.UI.WebControls.DropDownList drpbiz;
         protected global::System.Web.UI.WebControls.TextBox txtcnm;
         protected global::System.Web.UI.WebControls.DropDownList drpsrv;

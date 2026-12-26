@@ -20,9 +20,17 @@ namespace QueueSense.User
             if (!IsPostBack)
             {
                 fillBusiness();
-                if (Request.QueryString["biz"] != null && drpbiz.Items.FindByValue(Request.QueryString["biz"]) != null)
+                if (!string.IsNullOrWhiteSpace(Request.QueryString["biz"]))
                 {
-                    drpbiz.SelectedValue = Request.QueryString["biz"];
+                    if (drpbiz.Items.FindByValue(Request.QueryString["biz"]) != null)
+                    {
+                        drpbiz.SelectedValue = Request.QueryString["biz"];
+                    }
+                    pnlBookToken.Visible = true;
+                }
+                else
+                {
+                    pnlBookToken.Visible = false;
                 }
                 fillServices();
                 txtcnm.Text = app_security.GetSessionString("name");
@@ -162,6 +170,7 @@ namespace QueueSense.User
             {
                 ViewState["id"] = id;
                 Button1.Text = "Update Token";
+                pnlBookToken.Visible = true;
                 fillText();
             }
             else if (e.CommandName == "cmd_cancel" || e.CommandName == "cmd_dlt")
