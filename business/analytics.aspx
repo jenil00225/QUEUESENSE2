@@ -303,10 +303,27 @@
         if (m) m.classList.remove('hidden');
       };
 
+      const makeGradient = (canvas, topColor, bottomColor) => {
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 240);
+        g.addColorStop(0, topColor);
+        g.addColorStop(1, bottomColor);
+        return g;
+      };
+
+      const makeHGradient = (canvas, leftColor, rightColor) => {
+        const ctx = canvas.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 420, 0);
+        g.addColorStop(0, leftColor);
+        g.addColorStop(1, rightColor);
+        return g;
+      };
+
       if (dailyLabels.length === 0) {
         showEmpty('analyticsDailyChart', 'emptyDailyMsg');
       } else if (typeof Chart !== 'undefined') {
-        new Chart(document.getElementById('analyticsDailyChart'), {
+        const dailyCanvas = document.getElementById('analyticsDailyChart');
+        new Chart(dailyCanvas, {
           type: 'line',
           data: {
             labels: dailyLabels,
@@ -315,28 +332,44 @@
                 label: 'Total Tokens',
                 data: dailyTotals,
                 borderColor: '#2563EB',
-                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                backgroundColor: makeGradient(dailyCanvas, 'rgba(37, 99, 235, 0.22)', 'rgba(37, 99, 235, 0.01)'),
+                borderWidth: 2.5,
+                pointRadius: 3.5,
+                pointHoverRadius: 6,
+                pointBackgroundColor: '#FFFFFF',
+                pointBorderColor: '#2563EB',
+                pointBorderWidth: 2,
                 fill: true,
-                tension: 0.25
+                tension: 0.35
               },
               {
                 label: 'Completed',
                 data: dailyCompleted,
-                borderColor: '#16A34A',
-                backgroundColor: 'rgba(22, 163, 74, 0.08)',
-                fill: false,
-                tension: 0.25
+                borderColor: '#10B981',
+                backgroundColor: makeGradient(dailyCanvas, 'rgba(16, 185, 129, 0.16)', 'rgba(16, 185, 129, 0.01)'),
+                borderWidth: 2.25,
+                pointRadius: 3,
+                pointHoverRadius: 5.5,
+                pointBackgroundColor: '#FFFFFF',
+                pointBorderColor: '#10B981',
+                pointBorderWidth: 2,
+                fill: true,
+                tension: 0.35
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
             scales: {
-              x: { ticks: { color: '#64748B' }, grid: { display: false } },
-              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
+              x: { ticks: { color: '#64748B', font: { size: 11 }, maxRotation: 0, autoSkip: true }, grid: { display: false } },
+              y: { beginAtZero: true, suggestedMax: Math.max(4, ...dailyTotals) + 1, ticks: { color: '#64748B', precision: 0, font: { size: 11 } }, grid: { color: '#F1F5F9', borderDash: [4, 4] } }
             },
-            plugins: { legend: { position: 'bottom', labels: { color: '#334155', boxWidth: 12 } } }
+            plugins: {
+              legend: { position: 'bottom', labels: { color: '#334155', usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 14, font: { size: 11, weight: '600' } } },
+              tooltip: { backgroundColor: '#0F172A', padding: 10, cornerRadius: 8 }
+            }
           }
         });
       }
@@ -344,25 +377,32 @@
       if (hourlyLabels.length === 0) {
         showEmpty('analyticsHourlyChart', 'emptyHourlyMsg');
       } else if (typeof Chart !== 'undefined') {
-        new Chart(document.getElementById('analyticsHourlyChart'), {
+        const hourlyCanvas = document.getElementById('analyticsHourlyChart');
+        const peakVal = Math.max(...hourlyCounts);
+        new Chart(hourlyCanvas, {
           type: 'bar',
           data: {
             labels: hourlyLabels,
             datasets: [{
               label: 'Tokens',
               data: hourlyCounts,
-              backgroundColor: '#0D9488',
-              borderRadius: 6
+              backgroundColor: hourlyCounts.map(v => v > 0 && v === peakVal ? '#0D9488' : (v > 0 ? '#5EEAD4' : '#E2E8F0')),
+              borderRadius: 6,
+              borderSkipped: false,
+              maxBarThickness: 18
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              x: { ticks: { color: '#64748B' }, grid: { display: false } },
-              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
+              x: { ticks: { color: '#64748B', font: { size: 10 }, maxTicksLimit: 8 }, grid: { display: false } },
+              y: { beginAtZero: true, suggestedMax: Math.max(4, peakVal) + 1, ticks: { color: '#64748B', precision: 0, font: { size: 11 } }, grid: { color: '#F1F5F9', borderDash: [4, 4] } }
             },
-            plugins: { legend: { display: false } }
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: '#0F172A', padding: 10, cornerRadius: 8 }
+            }
           }
         });
       }
@@ -370,47 +410,89 @@
       if (statusTotal === 0) {
         showEmpty('analyticsStatusChart', 'emptyStatusMsg');
       } else if (typeof Chart !== 'undefined') {
+        const centerTextPlugin = {
+          id: 'centerTotal',
+          afterDraw(chart) {
+            const { ctx, chartArea } = chart;
+            if (!chartArea) return;
+            const cx = (chartArea.left + chartArea.right) / 2;
+            const cy = (chartArea.top + chartArea.bottom) / 2;
+            ctx.save();
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#0F172A';
+            ctx.font = '700 22px Inter, system-ui, sans-serif';
+            ctx.fillText(String(statusTotal), cx, cy - 8);
+            ctx.fillStyle = '#64748B';
+            ctx.font = '600 10px Inter, system-ui, sans-serif';
+            ctx.fillText('TOTAL TOKENS', cx, cy + 12);
+            ctx.restore();
+          }
+        };
         new Chart(document.getElementById('analyticsStatusChart'), {
           type: 'doughnut',
           data: {
             labels: ['Waiting', 'Serving', 'Completed', 'Skipped', 'Cancelled'],
             datasets: [{
               data: statusData,
-              backgroundColor: ['#D97706', '#0D9488', '#16A34A', '#64748B', '#DC2626'],
+              backgroundColor: ['#F59E0B', '#0D9488', '#10B981', '#94A3B8', '#EF4444'],
               borderColor: '#FFFFFF',
-              borderWidth: 2
+              borderWidth: 3,
+              hoverOffset: 6
             }]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: 'bottom', labels: { color: '#334155', boxWidth: 12 } } }
-          }
+            cutout: '68%',
+            plugins: {
+              legend: { position: 'bottom', labels: { color: '#334155', usePointStyle: true, pointStyle: 'circle', boxWidth: 8, padding: 12, font: { size: 11, weight: '600' } } },
+              tooltip: {
+                backgroundColor: '#0F172A',
+                padding: 10,
+                cornerRadius: 8,
+                callbacks: {
+                  label: (ctx) => {
+                    const pct = statusTotal > 0 ? Math.round((ctx.raw / statusTotal) * 100) : 0;
+                    return ` ${ctx.label}: ${ctx.raw} (${pct}%)`;
+                  }
+                }
+              }
+            }
+          },
+          plugins: [centerTextPlugin]
         });
       }
 
       if (serviceLabels.length === 0) {
         showEmpty('analyticsServicesChart', 'emptyServiceMsg');
       } else if (typeof Chart !== 'undefined') {
-        new Chart(document.getElementById('analyticsServicesChart'), {
+        const svcCanvas = document.getElementById('analyticsServicesChart');
+        new Chart(svcCanvas, {
           type: 'bar',
           data: {
             labels: serviceLabels,
             datasets: [{
               label: 'Tokens',
               data: serviceCounts,
-              backgroundColor: '#2563EB',
-              borderRadius: 6
+              backgroundColor: makeHGradient(svcCanvas, '#3B82F6', '#0D9488'),
+              borderRadius: 8,
+              borderSkipped: false,
+              maxBarThickness: 28
             }]
           },
           options: {
+            indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
             scales: {
-              x: { ticks: { color: '#64748B' }, grid: { display: false } },
-              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
+              x: { beginAtZero: true, suggestedMax: Math.max(4, ...serviceCounts) + 1, ticks: { color: '#64748B', precision: 0, font: { size: 11 } }, grid: { color: '#F1F5F9', borderDash: [4, 4] } },
+              y: { ticks: { color: '#334155', font: { size: 11, weight: '600' } }, grid: { display: false } }
             },
-            plugins: { legend: { display: false } }
+            plugins: {
+              legend: { display: false },
+              tooltip: { backgroundColor: '#0F172A', padding: 10, cornerRadius: 8 }
+            }
           }
         });
       }

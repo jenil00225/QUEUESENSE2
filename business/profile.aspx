@@ -105,15 +105,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label class="qs-label">Current Password</label>
-                <asp:TextBox ID="txtCurrentPassword" runat="server" TextMode="Password" autocomplete="current-password" placeholder="Enter current password" CssClass="qs-input"></asp:TextBox>
+                <asp:TextBox ID="txtCurrentPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Enter current password" CssClass="qs-input"></asp:TextBox>
               </div>
               <div>
                 <label class="qs-label">New Password</label>
-                <asp:TextBox ID="txtNewPassword" runat="server" TextMode="Password" autocomplete="new-password" placeholder="Enter new password" CssClass="qs-input"></asp:TextBox>
+                <asp:TextBox ID="txtNewPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Enter new password" CssClass="qs-input"></asp:TextBox>
               </div>
               <div>
                 <label class="qs-label">Confirm New Password</label>
-                <asp:TextBox ID="txtConfirmPassword" runat="server" TextMode="Password" autocomplete="new-password" placeholder="Re-enter new password" CssClass="qs-input"></asp:TextBox>
+                <asp:TextBox ID="txtConfirmPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Re-enter new password" CssClass="qs-input"></asp:TextBox>
               </div>
             </div>
 
@@ -132,6 +132,18 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('bizSidebarContainer').innerHTML = UI.renderBusinessSidebar('profile', '../');
+
+      // Prevent browser autofill from pre-populating password inputs on page load
+      ['<%= txtCurrentPassword.ClientID %>', '<%= txtNewPassword.ClientID %>', '<%= txtConfirmPassword.ClientID %>'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute('readonly', 'readonly');
+        el.value = '';
+        const unlock = () => el.removeAttribute('readonly');
+        el.addEventListener('focus', unlock, { once: true });
+        el.addEventListener('pointerdown', unlock, { once: true });
+        setTimeout(() => { if (document.activeElement !== el) el.value = ''; }, 120);
+      });
     });
   </script>
 </body>

@@ -275,27 +275,49 @@ namespace QueueSense.Business
                 ? (topSvcCount + " token(s) requested for this service.")
                 : "No queue tokens recorded in this range.";
 
-            // Daily trend chart JSON
-            List<string> dailyLabels = new List<string>();
-            List<int> dailyTotals = new List<int>();
-            List<int> dailyCompleted = new List<int>();
+            // Daily trend chart JSON (fill real calendar dates in range with actual 0 counts for empty days)
+            Dictionary<DateTime, int[]> dailyMap = new Dictionary<DateTime, int[]>();
             if (dtDaily != null)
             {
                 for (int i = 0; i < dtDaily.Rows.Count; i++)
                 {
-                    DateTime d = Convert.ToDateTime(dtDaily.Rows[i]["StatDate"]);
+                    DateTime d = Convert.ToDateTime(dtDaily.Rows[i]["StatDate"]).Date;
+                    dailyMap[d] = new int[] {
+                        Convert.ToInt32(dtDaily.Rows[i]["TotalCount"]),
+                        Convert.ToInt32(dtDaily.Rows[i]["CompletedCount"])
+                    };
+                }
+            }
+            List<string> dailyLabels = new List<string>();
+            List<int> dailyTotals = new List<int>();
+            List<int> dailyCompleted = new List<int>();
+            if (dailyMap.Count > 0)
+            {
+                DateTime rangeEnd = toDate.HasValue ? toDate.Value.Date : DateTime.Today;
+                DateTime rangeStart = fromDate.HasValue ? fromDate.Value.Date : rangeEnd.AddDays(-13);
+                // Keep chart crisp and readable across long ranges by showing up to the last 14 days ending at rangeEnd
+                if ((rangeEnd - rangeStart).TotalDays > 13) rangeStart = rangeEnd.AddDays(-13);
+                for (DateTime d = rangeStart; d <= rangeEnd; d = d.AddDays(1))
+                {
                     dailyLabels.Add(d.ToString("dd MMM"));
-                    dailyTotals.Add(Convert.ToInt32(dtDaily.Rows[i]["TotalCount"]));
-                    dailyCompleted.Add(Convert.ToInt32(dtDaily.Rows[i]["CompletedCount"]));
+                    if (dailyMap.ContainsKey(d))
+                    {
+                        dailyTotals.Add(dailyMap[d][0]);
+                        dailyCompleted.Add(dailyMap[d][1]);
+                    }
+                    else
+                    {
+                        dailyTotals.Add(0);
+                        dailyCompleted.Add(0);
+                    }
                 }
             }
             DailyLabelsJson = ToJsonStringArray(dailyLabels);
             DailyTotalsJson = "[" + string.Join(", ", dailyTotals) + "]";
             DailyCompletedJson = "[" + string.Join(", ", dailyCompleted) + "]";
 
-            // Peak hours chart JSON & insight
-            List<string> hourlyLabels = new List<string>();
-            List<int> hourlyCounts = new List<int>();
+            // Peak hours chart JSON (real 24-hour distribution with 0 for quiet hours so bars never stretch awkwardly)
+            Dictionary<int, int> hourlyMap = new Dictionary<int, int>();
             int peakHour = -1;
             int peakHourCount = 0;
             if (dtHourly != null)
@@ -304,13 +326,22 @@ namespace QueueSense.Business
                 {
                     int hr = Convert.ToInt32(dtHourly.Rows[i]["HourOfDay"]);
                     int cnt = Convert.ToInt32(dtHourly.Rows[i]["TokenCount"]);
-                    hourlyLabels.Add(hr.ToString("00") + ":00");
-                    hourlyCounts.Add(cnt);
+                    hourlyMap[hr] = cnt;
                     if (cnt > peakHourCount)
                     {
                         peakHourCount = cnt;
                         peakHour = hr;
                     }
+                }
+            }
+            List<string> hourlyLabels = new List<string>();
+            List<int> hourlyCounts = new List<int>();
+            if (hourlyMap.Count > 0)
+            {
+                for (int hr = 0; hr < 24; hr++)
+                {
+                    hourlyLabels.Add(hr.ToString("00") + ":00");
+                    hourlyCounts.Add(hourlyMap.ContainsKey(hr) ? hourlyMap[hr] : 0);
                 }
             }
             HourlyLabelsJson = ToJsonStringArray(hourlyLabels);

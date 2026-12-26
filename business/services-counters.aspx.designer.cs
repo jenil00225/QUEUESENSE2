@@ -11,11 +11,9 @@ namespace QueueSense.Business
         protected global::System.Web.UI.HtmlControls.HtmlForm form1;
         protected global::System.Web.UI.WebControls.TextBox txtcnm;
         protected global::System.Web.UI.WebControls.TextBox txtsrv;
-        protected global::System.Web.UI.WebControls.DropDownList ddlCategory;
         protected global::System.Web.UI.WebControls.TextBox txtstf;
         protected global::System.Web.UI.WebControls.TextBox txttm;
         protected global::System.Web.UI.WebControls.DropDownList drpst;
-        protected global::System.Web.UI.WebControls.DropDownList ddlFilterCat;
         protected global::System.Web.UI.WebControls.Label lblMsg;
         protected global::System.Web.UI.WebControls.Button Button1;
         protected global::System.Web.UI.WebControls.GridView GridView1;

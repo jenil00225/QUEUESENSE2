@@ -20,7 +20,7 @@
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Services &amp; Counters</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Assign service categories, durations, staff, and counter availability</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Assign service durations, staff, and counter availability</p>
         </div>
       </header>
 
@@ -33,7 +33,7 @@
             <p class="text-xs text-slate-500 mt-0.5">Active counters for <strong class="text-slate-800"><%= HttpUtility.HtmlEncode(Session["name"] != null ? Session["name"].ToString() : "Business") %></strong> appear in visitor booking and wait-time estimates.</p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="qs-label">Counter Name</label>
               <asp:TextBox ID="txtcnm" runat="server" placeholder="e.g. Counter 1" CssClass="qs-input"></asp:TextBox>
@@ -41,10 +41,6 @@
             <div>
               <label class="qs-label">Service Name</label>
               <asp:TextBox ID="txtsrv" runat="server" placeholder="e.g. General Consultation" CssClass="qs-input"></asp:TextBox>
-            </div>
-            <div>
-              <label class="qs-label">Service Category</label>
-              <asp:DropDownList ID="ddlCategory" runat="server" CssClass="qs-select"></asp:DropDownList>
             </div>
           </div>
 
@@ -74,12 +70,8 @@
 
         <!-- Counters Table -->
         <div class="qs-panel overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
             <h3 class="text-sm font-bold text-slate-900">Configured Service Counters</h3>
-            <div class="flex items-center gap-2">
-              <label class="text-xs text-slate-500 font-medium">Category:</label>
-              <asp:DropDownList ID="ddlFilterCat" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilterCat_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs"></asp:DropDownList>
-            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -89,13 +81,6 @@
                   <ItemStyle CssClass="qs-mono text-slate-500" />
                   <ItemTemplate>
                     <asp:Label ID="Label1" runat="server" Text='<%# Eval("Id") %>'></asp:Label>
-                  </ItemTemplate>
-                </asp:TemplateField>
-
-                <asp:TemplateField HeaderText="Category">
-                  <ItemStyle CssClass="text-slate-600 text-xs" />
-                  <ItemTemplate>
-                    <%# HttpUtility.HtmlEncode(Eval("CategoryName") != DBNull.Value && Eval("CategoryName").ToString() != "" ? Eval("CategoryName").ToString() : "General") %>
                   </ItemTemplate>
                 </asp:TemplateField>
 

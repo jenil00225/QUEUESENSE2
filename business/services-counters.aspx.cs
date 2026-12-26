@@ -8,7 +8,6 @@ namespace QueueSense.Business
     public partial class ServicesCounters : System.Web.UI.Page
     {
         business_bl emp;
-        DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
         {
@@ -20,7 +19,6 @@ namespace QueueSense.Business
             startcon();
             if (!IsPostBack)
             {
-                fillCategories();
                 fillGrid();
             }
         }
@@ -28,30 +26,6 @@ namespace QueueSense.Business
         void startcon()
         {
             emp = new business_bl();
-        }
-
-        void fillCategories()
-        {
-            ds = emp.GetActiveCategories();
-            ddlCategory.Items.Clear();
-            ddlFilterCat.Items.Clear();
-            ddlFilterCat.Items.Add(new ListItem("All Categories", "All"));
-
-            if (ds.Tables.Count > 0)
-            {
-                for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
-                {
-                    string name = ds.Tables[0].Rows[i]["CategoryName"].ToString();
-                    ddlCategory.Items.Add(new ListItem(name, name));
-                    ddlFilterCat.Items.Add(new ListItem(name, name));
-                }
-            }
-
-            string bizCat = app_security.GetSessionString("cat");
-            if (!string.IsNullOrEmpty(bizCat) && ddlCategory.Items.FindByValue(bizCat) != null)
-            {
-                ddlCategory.SelectedValue = bizCat;
-            }
         }
 
         void clear()
@@ -69,14 +43,8 @@ namespace QueueSense.Business
             startcon();
             int bid = app_security.GetSessionId("bid");
             string bnm = app_security.GetSessionString("name");
-            string catFilter = ddlFilterCat.SelectedValue ?? "All";
-            GridView1.DataSource = emp.GetCountersByBusiness(bid, bnm, catFilter);
+            GridView1.DataSource = emp.GetCountersByBusiness(bid, bnm, "All");
             GridView1.DataBind();
-        }
-
-        protected void ddlFilterCat_SelectedIndexChanged(object sender, EventArgs e)
-        {
-            fillGrid();
         }
 
         void fillText()
@@ -99,12 +67,6 @@ namespace QueueSense.Business
 
             string dur = r["DurationMinutes"] != DBNull.Value ? r["DurationMinutes"].ToString() : Regex.Replace(r["AvgTime"].ToString(), @"[^0-9]", "");
             txttm.Text = string.IsNullOrEmpty(dur) ? "15" : dur;
-
-            string cname = r["CategoryName"] != DBNull.Value ? r["CategoryName"].ToString() : "";
-            if (!string.IsNullOrEmpty(cname) && ddlCategory.Items.FindByValue(cname) != null)
-            {
-                ddlCategory.SelectedValue = cname;
-            }
 
             string st = r["Status"].ToString();
             if (drpst.Items.FindByValue(st) != null)
@@ -154,6 +116,7 @@ namespace QueueSense.Business
         {
             int bid = app_security.GetSessionId("bid");
             string bnm = app_security.GetSessionString("name");
+            string bizCat = app_security.GetSessionString("cat");
 
             if (string.IsNullOrWhiteSpace(txtcnm.Text) || string.IsNullOrWhiteSpace(txtsrv.Text) || string.IsNullOrWhiteSpace(txtstf.Text))
             {
@@ -179,7 +142,7 @@ namespace QueueSense.Business
                 editId,
                 bid,
                 bnm,
-                ddlCategory.SelectedValue ?? "",
+                bizCat,
                 txtcnm.Text.Trim(),
                 txtsrv.Text.Trim(),
                 txtstf.Text.Trim(),
