@@ -638,9 +638,11 @@ namespace QueueSense
                     }
 
                     tx.Commit();
-                    return true;
                 }
             }
+
+            SyncCrowdOccupancy(bizId, bizName);
+            return true;
         }
 
         public bool CallNextToken(int bizId, string bizName, out string calledToken, out string errorMsg)
@@ -783,6 +785,8 @@ namespace QueueSense
                 con.Open();
                 cmd.ExecuteNonQuery();
             }
+
+            SyncCrowdOccupancy(bizId, bizName);
 
             NotifyCustomerIfOnline(
                 string.IsNullOrWhiteSpace(customerName) ? current["CustomerName"].ToString() : customerName.Trim(),
@@ -990,6 +994,105 @@ namespace QueueSense
             if (pct >= highPct) return "High";
             if (pct >= lowPct) return "Moderate";
             return "Low";
+        }
+
+        public int GetLiveOccupancyCount(int bizId, string bizName)
+        {
+            using (SqlConnection con = getcon())
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT COUNT(*) FROM dbo.Queue WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) AND Status IN ('Waiting', 'Serving')", con))
+            {
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
+        }
+
+        public int GetBusinessMaxCapacity(int bizId, string bizName)
+        {
+            using (SqlConnection con = getcon())
+            {
+                using (SqlCommand c1 = new SqlCommand(
+                    "SELECT TOP 1 MaxCapacity FROM dbo.Crowd WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+                {
+                    c1.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c1.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    object res = c1.ExecuteScalar();
+                    int cap;
+                    if (res != null && res != DBNull.Value && int.TryParse(res.ToString().Trim(), out cap) && cap > 0)
+                        return cap;
+                }
+                using (SqlCommand c2 = new SqlCommand(
+                    "SELECT TOP 1 Capacity FROM dbo.Business WHERE Id=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)", con))
+                {
+                    c2.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c2.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    object res = c2.ExecuteScalar();
+                    int cap;
+                    if (res != null && res != DBNull.Value && int.TryParse(res.ToString().Trim(), out cap) && cap > 0)
+                        return cap;
+                }
+            }
+            return 50;
+        }
+
+        public void SyncCrowdOccupancy(int bizId, string bizName)
+        {
+            string bn = (bizName ?? string.Empty).Trim();
+            if (bizId <= 0 && bn == "") return;
+
+            try
+            {
+                int liveOcc = GetLiveOccupancyCount(bizId, bn);
+                int maxCap = GetBusinessMaxCapacity(bizId, bn);
+                string level = ComputeCrowdLevel(liveOcc, maxCap);
+                string updatedTime = DateTime.Now.ToString("hh:mm tt");
+
+                using (SqlConnection con = getcon())
+                {
+                    int existingId = 0;
+                    using (SqlCommand find = new SqlCommand(
+                        "SELECT TOP 1 Id FROM dbo.Crowd WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+                    {
+                        find.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        find.Parameters.AddWithValue("@bn", bn);
+                        object res = find.ExecuteScalar();
+                        if (res != null && res != DBNull.Value) existingId = Convert.ToInt32(res);
+                    }
+
+                    if (existingId > 0)
+                    {
+                        using (SqlCommand upd = new SqlCommand(
+                            "UPDATE dbo.Crowd SET CurrentOccupancy=@occ, MaxCapacity=@cap, CrowdLevel=@lvl, UpdatedTime=@tm WHERE Id=@id", con))
+                        {
+                            upd.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
+                            upd.Parameters.AddWithValue("@occ", liveOcc.ToString());
+                            upd.Parameters.AddWithValue("@cap", maxCap.ToString());
+                            upd.Parameters.AddWithValue("@lvl", level);
+                            upd.Parameters.AddWithValue("@tm", updatedTime);
+                            upd.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (SqlCommand ins = new SqlCommand(
+                            "INSERT INTO dbo.Crowd(BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime, BusinessId) VALUES(@bn, @occ, @cap, @lvl, @tm, @bid)", con))
+                        {
+                            ins.Parameters.AddWithValue("@bn", bn);
+                            ins.Parameters.AddWithValue("@occ", liveOcc.ToString());
+                            ins.Parameters.AddWithValue("@cap", maxCap.ToString());
+                            ins.Parameters.AddWithValue("@lvl", level);
+                            ins.Parameters.AddWithValue("@tm", updatedTime);
+                            ins.Parameters.Add("@bid", SqlDbType.Int).Value = bizId > 0 ? (object)bizId : DBNull.Value;
+                            ins.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+            catch (SqlException)
+            {
+                // Keep token operations resilient if crowd sync fails
+            }
         }
 
         public void SaveCrowdOwned(int? crowdId, int bizId, string bizName, int occ, int cap)

@@ -373,12 +373,12 @@ namespace QueueSense
                 return false;
             }
 
+            int bizId = 0;
             using (SqlConnection con = new SqlConnection(s))
             {
                 con.Open();
                 using (SqlTransaction tx = con.BeginTransaction(IsolationLevel.Serializable))
                 {
-                    int bizId = 0;
                     bool paused = false;
                     string bizStatus = string.Empty;
 
@@ -463,6 +463,7 @@ namespace QueueSense
                 }
             }
 
+            SyncCrowdOccupancy(bizId, businessName);
             CreateNotification("user", customerName, "Queue Token Generated", "Token " + tokenNo + " booked at " + businessName + " (" + serviceName + ").", "success");
             CreateNotification("business", businessName, "New Customer in Queue", customerName + " joined queue with Token " + tokenNo + " for " + serviceName + ".", "info");
             return true;
@@ -537,6 +538,8 @@ namespace QueueSense
 
             string bnm = row["BusinessName"].ToString();
             string tkn = row["TokenNumber"].ToString();
+            int bizId = row["BusinessId"] != DBNull.Value ? Convert.ToInt32(row["BusinessId"]) : 0;
+            SyncCrowdOccupancy(bizId, bnm);
             CreateNotification("business", bnm, "Token Cancelled by Customer", (fallbackCustomerName ?? "Customer") + " cancelled waiting token " + tkn + ".", "warning");
             return true;
         }
@@ -958,6 +961,98 @@ namespace QueueSense
                 cmd.Parameters.AddWithValue("@rc", (uName ?? string.Empty).Trim());
                 con.Open();
                 return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        private void SyncCrowdOccupancy(int bizId, string bizName)
+        {
+            string bn = (bizName ?? string.Empty).Trim();
+            if (bizId <= 0 && bn == "") return;
+
+            try
+            {
+                using (SqlConnection con = new SqlConnection(s))
+                {
+                    con.Open();
+
+                    int liveOcc = 0;
+                    using (SqlCommand cOcc = new SqlCommand(
+                        "SELECT COUNT(*) FROM dbo.Queue WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) AND Status IN ('Waiting', 'Serving')", con))
+                    {
+                        cOcc.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        cOcc.Parameters.AddWithValue("@bn", bn);
+                        liveOcc = Convert.ToInt32(cOcc.ExecuteScalar());
+                    }
+
+                    int maxCap = 50;
+                    int existingId = 0;
+                    using (SqlCommand cCrowd = new SqlCommand(
+                        "SELECT TOP 1 Id, MaxCapacity FROM dbo.Crowd WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+                    {
+                        cCrowd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        cCrowd.Parameters.AddWithValue("@bn", bn);
+                        using (SqlDataReader r = cCrowd.ExecuteReader())
+                        {
+                            if (r.Read())
+                            {
+                                existingId = Convert.ToInt32(r["Id"]);
+                                int parsedCap;
+                                if (int.TryParse(r["MaxCapacity"].ToString().Trim(), out parsedCap) && parsedCap > 0)
+                                    maxCap = parsedCap;
+                            }
+                        }
+                    }
+
+                    if (existingId == 0)
+                    {
+                        using (SqlCommand cBiz = new SqlCommand(
+                            "SELECT TOP 1 Capacity FROM dbo.Business WHERE Id=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)", con))
+                        {
+                            cBiz.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                            cBiz.Parameters.AddWithValue("@bn", bn);
+                            object res = cBiz.ExecuteScalar();
+                            int parsedCap;
+                            if (res != null && res != DBNull.Value && int.TryParse(res.ToString().Trim(), out parsedCap) && parsedCap > 0)
+                                maxCap = parsedCap;
+                        }
+                    }
+
+                    double pct = maxCap > 0 ? (liveOcc * 100.0) / maxCap : 0;
+                    string level = pct >= 80 ? "High" : (pct >= 50 ? "Moderate" : "Low");
+                    string updatedTime = DateTime.Now.ToString("hh:mm tt");
+
+                    if (existingId > 0)
+                    {
+                        using (SqlCommand upd = new SqlCommand(
+                            "UPDATE dbo.Crowd SET CurrentOccupancy=@occ, MaxCapacity=@cap, CrowdLevel=@lvl, UpdatedTime=@tm WHERE Id=@id", con))
+                        {
+                            upd.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
+                            upd.Parameters.AddWithValue("@occ", liveOcc.ToString());
+                            upd.Parameters.AddWithValue("@cap", maxCap.ToString());
+                            upd.Parameters.AddWithValue("@lvl", level);
+                            upd.Parameters.AddWithValue("@tm", updatedTime);
+                            upd.ExecuteNonQuery();
+                        }
+                    }
+                    else
+                    {
+                        using (SqlCommand ins = new SqlCommand(
+                            "INSERT INTO dbo.Crowd(BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime, BusinessId) VALUES(@bn, @occ, @cap, @lvl, @tm, @bid)", con))
+                        {
+                            ins.Parameters.AddWithValue("@bn", bn);
+                            ins.Parameters.AddWithValue("@occ", liveOcc.ToString());
+                            ins.Parameters.AddWithValue("@cap", maxCap.ToString());
+                            ins.Parameters.AddWithValue("@lvl", level);
+                            ins.Parameters.AddWithValue("@tm", updatedTime);
+                            ins.Parameters.Add("@bid", SqlDbType.Int).Value = bizId > 0 ? (object)bizId : DBNull.Value;
+                            ins.ExecuteNonQuery();
+                        }
+                    }
+                }
+            }
+            catch (SqlException)
+            {
+                // Keep booking/cancellation resilient if crowd sync fails
             }
         }
 

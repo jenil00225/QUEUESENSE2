@@ -30,7 +30,7 @@
         <div class="qs-panel p-5 sm:p-6 space-y-4">
           <div class="border-b border-slate-100 pb-3">
             <h2 class="text-sm sm:text-base font-bold text-slate-900">Update Hall Occupancy</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Crowd status for <strong class="text-slate-800"><%= HttpUtility.HtmlEncode(Session["name"] != null ? Session["name"].ToString() : "Business") %></strong> is calculated automatically against platform thresholds.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Current occupancy for <strong class="text-slate-800"><%= HttpUtility.HtmlEncode(Session["name"] != null ? Session["name"].ToString() : "Business") %></strong> auto-updates whenever tokens are booked, served, completed, or cancelled.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -66,10 +66,10 @@
           <div class="overflow-x-auto">
             <asp:GridView ID="GridView1" runat="server" AutoGenerateColumns="False" OnRowCommand="GridView1_RowCommand" GridLines="None" CssClass="qs-table">
               <Columns>
-                <asp:TemplateField HeaderText="ID">
+                <asp:TemplateField HeaderText="#">
                   <ItemStyle CssClass="qs-mono text-slate-500" />
                   <ItemTemplate>
-                    <asp:Label ID="Label1" runat="server" Text='<%# Eval("Id") %>'></asp:Label>
+                    <asp:Label ID="Label1" runat="server" Text='<%# Container.DataItemIndex + 1 %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 

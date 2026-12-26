@@ -39,8 +39,15 @@ namespace QueueSense.Business
             startcon();
             int bid = app_security.GetSessionId("bid");
             string bnm = app_security.GetSessionString("name");
+            emp.SyncCrowdOccupancy(bid, bnm);
             GridView1.DataSource = emp.GetCrowdByBusiness(bid, bnm);
             GridView1.DataBind();
+
+            if (!IsPostBack || ViewState["id"] == null)
+            {
+                txtocc.Text = emp.GetLiveOccupancyCount(bid, bnm).ToString();
+                txtcap.Text = emp.GetBusinessMaxCapacity(bid, bnm).ToString();
+            }
         }
 
         void fillText()
