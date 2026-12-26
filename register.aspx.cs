@@ -7,9 +7,9 @@ namespace QueueSense
 {
     public partial class Register : Page
     {
-        register_bl register_Bl;
+        user_bl usr_Bl;
         business_bl biz_Bl;
-        category_bl cat_Bl;
+        admin_bl adm_Bl;
         string path, fnm;
         DataSet ds;
 
@@ -29,9 +29,9 @@ namespace QueueSense
 
         void startcon()
         {
-            register_Bl = new register_bl();
+            usr_Bl = new user_bl();
             biz_Bl = new business_bl();
-            cat_Bl = new category_bl();
+            adm_Bl = new admin_bl();
         }
 
         bool imageUpload()
@@ -71,7 +71,7 @@ namespace QueueSense
 
         void fillCategory()
         {
-            ds = cat_Bl.selectActive();
+            ds = adm_Bl.GetActiveCategories();
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 ddlBizCategory.DataSource = ds;
@@ -85,8 +85,7 @@ namespace QueueSense
         {
             startcon();
 
-            settings_bl st = new settings_bl();
-            DataSet dsSt = st.select();
+            DataSet dsSt = adm_Bl.GetSettings();
             if (dsSt.Tables.Count > 0 && dsSt.Tables[0].Rows.Count > 0)
             {
                 if (!Convert.ToBoolean(dsSt.Tables[0].Rows[0]["AllowRegistrations"]))
@@ -134,7 +133,7 @@ namespace QueueSense
                 return;
             }
 
-            if (register_Bl.EmailExists(email) || biz_Bl.EmailExists(email))
+            if (usr_Bl.EmailExists(email) || biz_Bl.EmailExists(email))
             {
                 lblMsg.Text = "An account with this email address already exists.";
                 lblMsg.ForeColor = System.Drawing.Color.Red;
@@ -177,15 +176,14 @@ namespace QueueSense
                     fnm
                 );
 
-                notification_bl notif = new notification_bl();
-                notif.insert("admin", "Superadmin", "New Business Registration", bizName + " (" + selectedCat + ") registered and is pending approval.", "info");
+                adm_Bl.CreateNotification("admin", "Superadmin", "New Business Registration", bizName + " (" + selectedCat + ") registered and is pending approval.", "info");
                 app_security.LogAudit("business", email, "BusinessRegistered", "Business", bizName, "Registered pending admin approval.");
 
                 lblMsg.Text = "Business registered successfully! Waiting for Admin approval.";
             }
             else
             {
-                register_Bl.insert(
+                usr_Bl.RegisterUser(
                     fullName,
                     email,
                     app_security.NormalizePhone(phone),
@@ -194,8 +192,7 @@ namespace QueueSense
                     isActive: true
                 );
 
-                notification_bl notif = new notification_bl();
-                notif.insert("admin", "Superadmin", "New User Registered", fullName + " (" + email + ") created an account.", "info");
+                adm_Bl.CreateNotification("admin", "Superadmin", "New User Registered", fullName + " (" + email + ") created an account.", "info");
                 app_security.LogAudit("user", email, "UserRegistered", "Register", email, "New user account created.");
 
                 lblMsg.Text = "Registration successful! You can now sign in.";

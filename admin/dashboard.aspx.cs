@@ -19,10 +19,7 @@ namespace QueueSense.Admin
         protected global::System.Web.UI.WebControls.Label lblUnreadNotifs;
         protected global::System.Web.UI.WebControls.GridView GridViewNotifs;
 
-        register_bl regi;
-        business_bl biz;
-        queue_bl q;
-        notification_bl notif;
+        admin_bl adm;
 
         protected void Page_Init(object sender, EventArgs e)
         {
@@ -39,8 +36,8 @@ namespace QueueSense.Admin
 
         void loadDashboard()
         {
-            regi = new register_bl();
-            DataSet dsStats = regi.GetAdminDashboardStats();
+            adm = new admin_bl();
+            DataSet dsStats = adm.GetAdminDashboardStats();
             if (dsStats.Tables.Contains("Summary") && dsStats.Tables["Summary"].Rows.Count > 0)
             {
                 DataRow s = dsStats.Tables["Summary"].Rows[0];
@@ -58,12 +55,10 @@ namespace QueueSense.Admin
                 GridViewCategoryPerf.DataBind();
             }
 
-            biz = new business_bl();
-            GridViewBusinesses.DataSource = biz.select();
+            GridViewBusinesses.DataSource = adm.GetBusinesses();
             GridViewBusinesses.DataBind();
 
-            q = new queue_bl();
-            GridViewQueues.DataSource = q.select();
+            GridViewQueues.DataSource = adm.GetQueues();
             GridViewQueues.DataBind();
 
             loadNotifications();
@@ -71,16 +66,16 @@ namespace QueueSense.Admin
 
         void loadNotifications()
         {
-            notif = new notification_bl();
-            GridViewNotifs.DataSource = notif.selectbyRecipient("admin", "Superadmin");
+            adm = new admin_bl();
+            GridViewNotifs.DataSource = adm.GetNotificationsByRecipient("admin", "Superadmin");
             GridViewNotifs.DataBind();
-            lblUnreadNotifs.Text = notif.getUnreadCount("admin", "Superadmin") + " Unread";
+            lblUnreadNotifs.Text = adm.GetUnreadNotificationCount("admin", "Superadmin") + " Unread";
         }
 
         protected void btnMarkAllNotifs_Click(object sender, EventArgs e)
         {
-            notif = new notification_bl();
-            notif.markAllRead("admin", "Superadmin");
+            adm = new admin_bl();
+            adm.MarkAllNotificationsRead("admin", "Superadmin");
             loadNotifications();
         }
     }

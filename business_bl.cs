@@ -339,9 +339,8 @@ namespace QueueSense
 
             if (!string.IsNullOrEmpty(bnm))
             {
-                notification_bl notif = new notification_bl();
                 string tp = newStatus == "Active" ? "success" : "warning";
-                notif.insert("business", bnm, "Account Status: " + newStatus, "Administrator changed your account status to " + newStatus + ".", tp);
+                InsertNotification("business", bnm, "Account Status: " + newStatus, "Administrator changed your account status to " + newStatus + ".", tp);
             }
 
             app_security.LogAudit("admin", adminEmail, "BusinessStatusChange", "Business", id.ToString(), bnm + " status set to " + newStatus);
@@ -402,17 +401,43 @@ namespace QueueSense
 
         public DataSet GetBusinessNotifications(string bizName)
         {
-            return new notification_bl().selectbyRecipient("business", bizName);
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Notifications " +
+                "WHERE LOWER(LTRIM(RTRIM(Role)))='business' AND LOWER(LTRIM(RTRIM(Recipient)))=LOWER(@rc) " +
+                "ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.AddWithValue("@rc", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public int GetBusinessUnreadNotificationCount(string bizName)
         {
-            return new notification_bl().getUnreadCount("business", bizName);
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT COUNT(*) FROM dbo.Notifications " +
+                "WHERE IsRead=0 AND LOWER(LTRIM(RTRIM(Role)))='business' AND LOWER(LTRIM(RTRIM(Recipient)))=LOWER(@rc)", con))
+            {
+                cmd.Parameters.AddWithValue("@rc", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar());
+            }
         }
 
         public void MarkAllBusinessNotificationsRead(string bizName)
         {
-            new notification_bl().markAllRead("business", bizName);
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE dbo.Notifications SET IsRead=1 WHERE LOWER(LTRIM(RTRIM(Role)))='business' AND LOWER(LTRIM(RTRIM(Recipient)))=LOWER(@rc)", con))
+            {
+                cmd.Parameters.AddWithValue("@rc", (bizName ?? string.Empty).Trim());
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
         // ------------------------------------------------------------------
@@ -1109,14 +1134,30 @@ namespace QueueSense
         private void NotifyCustomerIfOnline(string customerName, string tokenNo, string bizName, string srvName, string status)
         {
             if (string.IsNullOrWhiteSpace(customerName)) return;
-            notification_bl notif = new notification_bl();
             string tp = (status == "Serving" || status == "Completed") ? "success" : "info";
-            notif.insert(
+            InsertNotification(
                 "user",
                 customerName,
                 "Queue Status: " + status,
                 "Your Token " + tokenNo + " at " + bizName + " (" + srvName + ") is now " + status + ".",
                 tp);
+        }
+
+        private void InsertNotification(string role, string rec, string ttl, string msg, string tp)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO dbo.Notifications(Role, Recipient, Title, Message, Type, IsRead) " +
+                "VALUES(@r, @rc, @t, @m, @p, 0)", con))
+            {
+                cmd.Parameters.AddWithValue("@r", (role ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@rc", (rec ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@t", (ttl ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@m", (msg ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@p", string.IsNullOrWhiteSpace(tp) ? "info" : tp.Trim());
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
         private DataSet Query(string sql)

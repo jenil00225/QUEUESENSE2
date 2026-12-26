@@ -6,7 +6,8 @@ namespace QueueSense
 {
     public partial class Login : System.Web.UI.Page
     {
-        register_bl cs;
+        admin_bl adm;
+        user_bl usr;
         business_bl biz;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -54,7 +55,8 @@ namespace QueueSense
 
         void startcon()
         {
-            cs = new register_bl();
+            adm = new admin_bl();
+            usr = new user_bl();
             biz = new business_bl();
         }
 
@@ -77,7 +79,7 @@ namespace QueueSense
             // 1. Admin Login Check (Admins table with PBKDF2-SHA256)
             int adminId;
             string adminName, adminEmail;
-            if (cs.AuthenticateAdmin(email, pass, out adminId, out adminName, out adminEmail))
+            if (adm.AuthenticateAdmin(email, pass, out adminId, out adminName, out adminEmail))
             {
                 app_security.SetAuthenticatedSession(Session, "admin", adminId, adminEmail, adminName);
                 app_security.LogAudit("admin", adminEmail, "AdminLogin", "Admins", adminId.ToString(), "Administrator signed in.");
@@ -106,7 +108,7 @@ namespace QueueSense
             // 3. Normal User Account Check (excludes IsActive=0)
             int userId;
             string userName, userEmail, failReason;
-            if (cs.AuthenticateUser(email, pass, out userId, out userName, out userEmail, out failReason))
+            if (usr.AuthenticateUser(email, pass, out userId, out userName, out userEmail, out failReason))
             {
                 app_security.SetAuthenticatedSession(Session, "user", userId, userEmail, userName);
                 Response.Redirect("index.aspx", true);

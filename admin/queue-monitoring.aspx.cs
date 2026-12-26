@@ -14,8 +14,7 @@ namespace QueueSense.Admin
 {
     public partial class QueueMonitoring : System.Web.UI.Page
     {
-        queue_bl emp;
-        crowd_bl crd;
+        admin_bl emp;
         DataSet ds;
 
         static string Crypath = "";
@@ -36,8 +35,7 @@ namespace QueueSense.Admin
 
         void startcon()
         {
-            emp = new queue_bl();
-            crd = new crowd_bl();
+            emp = new admin_bl();
         }
 
         void clear()
@@ -56,10 +54,10 @@ namespace QueueSense.Admin
         void fillGrid()
         {
             startcon();
-            GridView1.DataSource = emp.selectFiltered(txtSearch.Text, ddlFilterStatus.SelectedValue, ddlFilterType.SelectedValue);
+            GridView1.DataSource = emp.GetQueuesFiltered(txtSearch.Text, ddlFilterStatus.SelectedValue, ddlFilterType.SelectedValue);
             GridView1.DataBind();
 
-            GridViewCrowd.DataSource = crd.select();
+            GridViewCrowd.DataSource = emp.GetCrowdRecords();
             GridViewCrowd.DataBind();
         }
 
@@ -83,7 +81,7 @@ namespace QueueSense.Admin
         {
             if (ViewState["id"] == null) return;
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
+            ds = emp.GetQueueById(Convert.ToInt32(ViewState["id"]));
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             txttkn.Text = ds.Tables[0].Rows[0]["TokenNumber"].ToString();
@@ -112,7 +110,7 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                emp.delete(id);
+                emp.DeleteQueueToken(id);
                 app_security.LogAudit("admin", adminEmail, "QueueTokenDeleted", "Queue", id.ToString(), "Queue token deleted by administrator.");
                 ShowMsg("Queue token deleted.", false);
                 clear();
@@ -137,7 +135,7 @@ namespace QueueSense.Admin
 
             if (Button1.Text == "Save Token" || Button1.Text == "Save")
             {
-                emp.insert(
+                emp.CreateQueueToken(
                     tkn,
                     cnm,
                     bnm,
@@ -159,7 +157,7 @@ namespace QueueSense.Admin
                 }
                 int id = Convert.ToInt32(ViewState["id"]);
                 string joinedTime = ViewState["tm"] != null ? ViewState["tm"].ToString() : DateTime.Now.ToString("hh:mm tt");
-                emp.update(
+                emp.UpdateQueueToken(
                     id,
                     tkn,
                     cnm,

@@ -10,7 +10,7 @@ namespace QueueSense.User
         protected global::System.Web.UI.WebControls.Repeater rptFavorites;
         protected global::System.Web.UI.WebControls.Panel pnlEmpty;
 
-        favorite_bl fav;
+        user_bl usr;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -28,8 +28,8 @@ namespace QueueSense.User
 
         void fillFavorites()
         {
-            fav = new favorite_bl();
-            ds = fav.selectByUser(app_security.GetSessionString("unm"));
+            usr = new user_bl();
+            ds = usr.GetUserFavorites(app_security.GetSessionString("unm"));
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -50,8 +50,8 @@ namespace QueueSense.User
             if (e.CommandName == "cmd_remove")
             {
                 int favId = Convert.ToInt32(e.CommandArgument);
-                fav = new favorite_bl();
-                fav.deleteByIdOwned(favId, app_security.GetSessionString("unm"));
+                usr = new user_bl();
+                usr.RemoveFavoriteByIdOwned(favId, app_security.GetSessionString("unm"));
                 fillFavorites();
             }
         }

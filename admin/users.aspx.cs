@@ -8,7 +8,7 @@ namespace QueueSense.Admin
 {
     public partial class Users : System.Web.UI.Page
     {
-        register_bl regi;
+        admin_bl adm;
         string path, fnm;
         DataSet ds;
 
@@ -28,7 +28,7 @@ namespace QueueSense.Admin
 
         void startcon()
         {
-            regi = new register_bl();
+            adm = new admin_bl();
         }
 
         bool imageUpload()
@@ -76,7 +76,7 @@ namespace QueueSense.Admin
         void fillGrid()
         {
             startcon();
-            GridView1.DataSource = regi.selectFiltered(txtSearch.Text, ddlFilter.SelectedValue);
+            GridView1.DataSource = adm.GetUsersFiltered(txtSearch.Text, ddlFilter.SelectedValue);
             GridView1.DataBind();
         }
 
@@ -98,7 +98,7 @@ namespace QueueSense.Admin
         void fillText()
         {
             startcon();
-            ds = regi.selectbyId(Convert.ToInt32(ViewState["id"]));
+            ds = adm.GetUserById(Convert.ToInt32(ViewState["id"]));
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             DataRow r = ds.Tables[0].Rows[0];
@@ -124,11 +124,11 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_toggle")
             {
-                ds = regi.selectbyId(id);
+                ds = adm.GetUserById(id);
                 if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
                 {
                     bool currentlyActive = Convert.ToBoolean(ds.Tables[0].Rows[0]["IsActive"]);
-                    regi.SetUserActiveStatus(id, !currentlyActive);
+                    adm.SetUserActiveStatus(id, !currentlyActive);
                     app_security.LogAudit("admin", adminEmail, !currentlyActive ? "UserActivated" : "UserDeactivated", "Register", id.ToString(), "Account IsActive=" + (!currentlyActive));
                     ShowMsg("User account " + (!currentlyActive ? "activated." : "deactivated."), false);
                 }
@@ -136,7 +136,7 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                regi.delete(id);
+                adm.DeleteUser(id);
                 app_security.LogAudit("admin", adminEmail, "UserDeleted", "Register", id.ToString(), "User removed by administrator.");
                 ShowMsg("User deleted.", false);
                 clear();
@@ -177,13 +177,13 @@ namespace QueueSense.Admin
                     ShowMsg("Password is required (minimum 6 characters) when creating a user.", true);
                     return;
                 }
-                if (regi.EmailExists(eml) || new business_bl().EmailExists(eml))
+                if (adm.UserEmailExists(eml) || adm.BusinessEmailExists(eml))
                 {
                     ShowMsg("An account with this email already exists.", true);
                     return;
                 }
 
-                regi.insert(nm, eml, mbl, pass, fnm, isActive: true);
+                adm.CreateUser(nm, eml, mbl, pass, fnm, isActive: true);
                 app_security.LogAudit("admin", adminEmail, "UserCreated", "Register", eml, "Created user account.");
                 ShowMsg("User created securely.", false);
                 clear();
@@ -192,7 +192,7 @@ namespace QueueSense.Admin
             else if (ViewState["id"] != null)
             {
                 int id = Convert.ToInt32(ViewState["id"]);
-                if (regi.EmailExists(eml, id) || new business_bl().EmailExists(eml))
+                if (adm.UserEmailExists(eml, id) || adm.BusinessEmailExists(eml))
                 {
                     ShowMsg("Another account already uses this email.", true);
                     return;
@@ -205,7 +205,7 @@ namespace QueueSense.Admin
                 if (fnm == "" && ViewState["img"] != null) fnm = ViewState["img"].ToString();
                 bool? activeState = ViewState["isActive"] != null ? (bool?)Convert.ToBoolean(ViewState["isActive"]) : null;
 
-                regi.update(id, nm, eml, mbl, pass, fnm, activeState);
+                adm.UpdateUser(id, nm, eml, mbl, pass, fnm, activeState);
                 app_security.LogAudit("admin", adminEmail, "UserUpdated", "Register", id.ToString(), "Updated user profile.");
                 ShowMsg("User updated.", false);
                 clear();
@@ -217,7 +217,7 @@ namespace QueueSense.Admin
         {
             string msg;
             // Mask password column for UsersReport.rpt compatibility
-            using (SqlConnection con = regi.getcon())
+            using (SqlConnection con = adm.getcon())
             {
                 if (!crystal_report_helper.ExportPdf(
                     Server,

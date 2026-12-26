@@ -11,7 +11,7 @@ namespace QueueSense.User
         protected global::System.Web.UI.WebControls.Repeater rptNotifications;
         protected global::System.Web.UI.WebControls.Panel pnlEmpty;
 
-        notification_bl notif;
+        user_bl usr;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -30,14 +30,14 @@ namespace QueueSense.User
 
         void startcon()
         {
-            notif = new notification_bl();
+            usr = new user_bl();
         }
 
         void fillNotifications()
         {
             startcon();
             string uName = app_security.GetSessionString("name");
-            ds = notif.selectbyRecipient("user", uName);
+            ds = usr.GetUserNotifications(uName);
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -52,13 +52,13 @@ namespace QueueSense.User
                 pnlEmpty.Visible = true;
             }
 
-            lblUnread.Text = notif.getUnreadCount("user", uName) + " Unread";
+            lblUnread.Text = usr.GetUserUnreadNotificationCount(uName) + " Unread";
         }
 
         protected void btnMarkAll_Click(object sender, EventArgs e)
         {
             startcon();
-            notif.markAllRead("user", app_security.GetSessionString("name"));
+            usr.MarkAllUserNotificationsRead(app_security.GetSessionString("name"));
             fillNotifications();
         }
 
@@ -69,11 +69,11 @@ namespace QueueSense.User
             string uName = app_security.GetSessionString("name");
             if (e.CommandName == "cmd_read")
             {
-                notif.markReadOwned(id, "user", uName);
+                usr.MarkNotificationReadOwned(id, uName);
             }
             else if (e.CommandName == "cmd_del")
             {
-                notif.deleteOwned(id, "user", uName);
+                usr.DeleteNotificationOwned(id, uName);
             }
             fillNotifications();
         }

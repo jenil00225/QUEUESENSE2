@@ -22,7 +22,7 @@ namespace QueueSense
         protected global::System.Web.UI.WebControls.Label lblDepartment;
         protected global::System.Web.UI.WebControls.Label lblTechStack;
 
-        content_bl cms;
+        admin_bl cms;
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -37,9 +37,8 @@ namespace QueueSense
 
         void loadAbout()
         {
-            cms = new content_bl();
-            cms.getcon();
-            DataSet ds = cms.selectAbout();
+            cms = new admin_bl();
+            DataSet ds = cms.GetAboutPage();
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 DataRow r = ds.Tables[0].Rows[0];

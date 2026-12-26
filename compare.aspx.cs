@@ -83,9 +83,8 @@ namespace QueueSense
         {
             try
             {
-                category_bl cat = new category_bl();
-                cat.getcon();
-                DataSet ds = cat.selectActive();
+                user_bl usr = new user_bl();
+                DataSet ds = usr.GetActiveCategories();
                 ddlCategory.Items.Clear();
                 ddlCategory.Items.Add(new ListItem("All Categories", "all"));
                 if (ds.Tables.Count > 0)

@@ -18,8 +18,7 @@ namespace QueueSense.User
         protected global::System.Web.UI.WebControls.Label lblHeroSub;
         protected global::System.Web.UI.WebControls.GridView GridView1;
 
-        queue_bl q;
-        complaint_bl cmp;
+        user_bl usr;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -40,8 +39,8 @@ namespace QueueSense.User
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
 
-            q = new queue_bl();
-            ds = q.selectbyUserOwned(uid, uName);
+            usr = new user_bl();
+            ds = usr.GetUserQueues(uid, uName);
 
             int waiting = 0;
             int completed = 0;
@@ -109,8 +108,7 @@ namespace QueueSense.User
                 lblHeroSub.Text = "Book a token from Explore or My Live Queue to track your turn in real time.";
             }
 
-            cmp = new complaint_bl();
-            DataSet dsCmp = cmp.selectbyUserOwned(uid, uName);
+            DataSet dsCmp = usr.GetUserComplaints(uid, uName);
             lblComplaintCount.Text = (dsCmp.Tables.Count > 0) ? dsCmp.Tables[0].Rows.Count.ToString() : "0";
         }
     }

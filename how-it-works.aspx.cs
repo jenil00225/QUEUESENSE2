@@ -15,7 +15,7 @@ namespace QueueSense
         protected global::System.Web.UI.WebControls.Label lblCtaDesc;
         protected global::System.Web.UI.WebControls.Repeater rptSteps;
 
-        content_bl cms;
+        admin_bl cms;
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -30,10 +30,9 @@ namespace QueueSense
 
         void loadHowItWorks()
         {
-            cms = new content_bl();
-            cms.getcon();
+            cms = new admin_bl();
 
-            DataSet dsH = cms.selectHowHeader();
+            DataSet dsH = cms.GetHowItWorksHeader();
             if (dsH.Tables.Count > 0 && dsH.Tables[0].Rows.Count > 0)
             {
                 DataRow r = dsH.Tables[0].Rows[0];
@@ -44,7 +43,7 @@ namespace QueueSense
                 lblCtaDesc.Text = HttpUtility.HtmlEncode(r["CtaDescription"].ToString());
             }
 
-            rptSteps.DataSource = cms.selectHowSteps();
+            rptSteps.DataSource = cms.GetHowItWorksSteps();
             rptSteps.DataBind();
         }
 

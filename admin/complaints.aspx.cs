@@ -12,8 +12,7 @@ namespace QueueSense.Admin
 {
     public partial class Complaints : System.Web.UI.Page
     {
-        complaint_bl emp;
-        review_bl rev;
+        admin_bl emp;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -32,8 +31,7 @@ namespace QueueSense.Admin
 
         void startcon()
         {
-            emp = new complaint_bl();
-            rev = new review_bl();
+            emp = new admin_bl();
         }
 
         void clear()
@@ -51,10 +49,10 @@ namespace QueueSense.Admin
         void fillGrid()
         {
             startcon();
-            GridView1.DataSource = emp.select();
+            GridView1.DataSource = emp.GetComplaints();
             GridView1.DataBind();
 
-            GridViewReviews.DataSource = rev.select();
+            GridViewReviews.DataSource = emp.GetReviews();
             GridViewReviews.DataBind();
         }
 
@@ -63,7 +61,7 @@ namespace QueueSense.Admin
             if (e.CommandName == "cmd_dlt_rev")
             {
                 int id = Convert.ToInt32(e.CommandArgument);
-                rev.delete(id);
+                emp.DeleteReview(id);
                 app_security.LogAudit("admin", app_security.GetSessionString("unm"), "ReviewDeleted", "Review", id.ToString(), "Review removed by administrator.");
                 ShowMsg("Review deleted.", false);
                 fillGrid();
@@ -80,7 +78,7 @@ namespace QueueSense.Admin
         {
             if (ViewState["id"] == null) return;
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
+            ds = emp.GetComplaintById(Convert.ToInt32(ViewState["id"]));
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             txtvn.Text = ds.Tables[0].Rows[0]["Venue"].ToString();
@@ -108,7 +106,7 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                emp.delete(id);
+                emp.DeleteComplaint(id);
                 app_security.LogAudit("admin", adminEmail, "ComplaintDeleted", "Complaint", id.ToString(), "Complaint ticket deleted by administrator.");
                 ShowMsg("Complaint ticket deleted.", false);
                 clear();
@@ -133,7 +131,7 @@ namespace QueueSense.Admin
 
             if (Button1.Text == "Save" || Button1.Text == "Save Ticket")
             {
-                emp.insert(venue, comp, issue, pri, status);
+                emp.CreateComplaint(venue, comp, issue, pri, status);
                 app_security.LogAudit("admin", adminEmail, "ComplaintCreated", "Complaint", venue, "Logged ticket for " + comp + " (" + pri + " / " + status + ").");
                 ShowMsg("Complaint ticket created.", false);
                 clear();
@@ -147,9 +145,9 @@ namespace QueueSense.Admin
                     return;
                 }
                 int id = Convert.ToInt32(ViewState["id"]);
-                emp.update(id, venue, comp, issue, pri, status);
+                emp.UpdateComplaint(id, venue, comp, issue, pri, status);
 
-                new notification_bl().insert("user", comp, "Complaint Status: " + status, "Admin updated your complaint regarding " + venue + " to " + status + ".", status == "Resolved" ? "success" : "info");
+                emp.CreateNotification("user", comp, "Complaint Status: " + status, "Admin updated your complaint regarding " + venue + " to " + status + ".", status == "Resolved" ? "success" : "info");
                 app_security.LogAudit("admin", adminEmail, "ComplaintUpdated", "Complaint", id.ToString(), "Updated ticket for " + comp + " (" + venue + ") to " + status + ".");
 
                 ShowMsg("Complaint ticket updated and customer notified.", false);
@@ -192,7 +190,7 @@ namespace QueueSense.Admin
         void generateReviewPdf()
         {
             string msg;
-            using (SqlConnection con = rev.getcon())
+            using (SqlConnection con = emp.getcon())
             {
                 if (!crystal_report_helper.ExportPdf(
                     Server,

@@ -6,8 +6,7 @@ namespace QueueSense.User
 {
     public partial class Complaints : System.Web.UI.Page
     {
-        complaint_bl emp;
-        business_bl biz;
+        user_bl emp;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -29,13 +28,12 @@ namespace QueueSense.User
 
         void startcon()
         {
-            emp = new complaint_bl();
-            biz = new business_bl();
+            emp = new user_bl();
         }
 
         void fillBusiness()
         {
-            ds = biz.selectActiveExplore();
+            ds = emp.GetActiveBusinesses();
             drpbiz.Items.Clear();
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -60,7 +58,7 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            GridView1.DataSource = emp.selectbyUserOwned(uid, uName);
+            GridView1.DataSource = emp.GetUserComplaints(uid, uName);
             GridView1.DataBind();
         }
 
@@ -69,7 +67,7 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            DataRow row = emp.selectByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
+            DataRow row = emp.GetUserComplaintByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
             if (row == null)
             {
                 lblMsg.ForeColor = System.Drawing.Color.Red;
@@ -99,7 +97,7 @@ namespace QueueSense.User
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                if (!emp.deleteOwned(id, uid, uName))
+                if (!emp.DeleteComplaintOwned(id, uid, uName))
                 {
                     lblMsg.ForeColor = System.Drawing.Color.Red;
                     lblMsg.Text = "Unauthorized delete rejected.";
@@ -124,11 +122,7 @@ namespace QueueSense.User
 
             if (Button1.Text == "Submit Complaint")
             {
-                emp.insert(drpbiz.SelectedValue, uName, issueText, drppri.SelectedValue, "Pending", uid > 0 ? (int?)uid : null);
-
-                notification_bl notif = new notification_bl();
-                notif.insert("business", drpbiz.SelectedValue, "New Complaint Filed", uName + " raised a " + drppri.SelectedValue + " priority complaint.", "warning");
-                notif.insert("admin", "Superadmin", "New User Complaint", uName + " filed a complaint against " + drpbiz.SelectedValue + ".", "warning");
+                emp.SubmitComplaint(drpbiz.SelectedValue, uName, issueText, drppri.SelectedValue, "Pending", uid > 0 ? (int?)uid : null);
 
                 lblMsg.ForeColor = System.Drawing.Color.Green;
                 lblMsg.Text = "Complaint submitted successfully! Admin will review it shortly.";
@@ -137,7 +131,7 @@ namespace QueueSense.User
             }
             else if (ViewState["id"] != null)
             {
-                if (emp.updateOwned(Convert.ToInt32(ViewState["id"]), uid, uName, drpbiz.SelectedValue, issueText, drppri.SelectedValue))
+                if (emp.UpdateComplaintOwned(Convert.ToInt32(ViewState["id"]), uid, uName, drpbiz.SelectedValue, issueText, drppri.SelectedValue))
                 {
                     lblMsg.ForeColor = System.Drawing.Color.Green;
                     lblMsg.Text = "Complaint updated successfully!";

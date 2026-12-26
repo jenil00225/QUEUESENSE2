@@ -8,8 +8,7 @@ namespace QueueSense.Admin
 {
     public partial class Businesses : System.Web.UI.Page
     {
-        business_bl emp;
-        category_bl cat_Bl;
+        admin_bl adm;
         DataSet ds;
         string path, fnm;
 
@@ -30,8 +29,7 @@ namespace QueueSense.Admin
 
         void startcon()
         {
-            emp = new business_bl();
-            cat_Bl = new category_bl();
+            adm = new admin_bl();
         }
 
         bool imageUpload()
@@ -65,7 +63,7 @@ namespace QueueSense.Admin
 
         void fillcombo()
         {
-            ds = cat_Bl.select();
+            ds = adm.GetCategories();
             ddlcat.Items.Clear();
             ddlFilterCat.Items.Clear();
             ddlFilterCat.Items.Add(new ListItem("All Categories", "All"));
@@ -102,7 +100,7 @@ namespace QueueSense.Admin
         void fillGrid()
         {
             startcon();
-            GridView1.DataSource = emp.selectFiltered(txtSearch.Text, ddlFilterStatus.SelectedValue, ddlFilterCat.SelectedValue);
+            GridView1.DataSource = adm.GetBusinessesFiltered(txtSearch.Text, ddlFilterStatus.SelectedValue, ddlFilterCat.SelectedValue);
             GridView1.DataBind();
         }
 
@@ -119,7 +117,7 @@ namespace QueueSense.Admin
         void fillText()
         {
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
+            ds = adm.GetBusinessById(Convert.ToInt32(ViewState["id"]));
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             DataRow r = ds.Tables[0].Rows[0];
@@ -163,25 +161,25 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_approve" || e.CommandName == "cmd_reactivate")
             {
-                emp.UpdateStatusAdmin(id, "Active", adminEmail);
+                adm.UpdateBusinessStatusAdmin(id, "Active", adminEmail);
                 ShowMsg("Business approved / activated.", false);
                 fillGrid();
             }
             else if (e.CommandName == "cmd_reject")
             {
-                emp.UpdateStatusAdmin(id, "Rejected", adminEmail);
+                adm.UpdateBusinessStatusAdmin(id, "Rejected", adminEmail);
                 ShowMsg("Business application rejected.", false);
                 fillGrid();
             }
             else if (e.CommandName == "cmd_suspend")
             {
-                emp.UpdateStatusAdmin(id, "Suspended", adminEmail);
+                adm.UpdateBusinessStatusAdmin(id, "Suspended", adminEmail);
                 ShowMsg("Business account suspended.", false);
                 fillGrid();
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                emp.delete(id);
+                adm.DeleteBusiness(id);
                 app_security.LogAudit("admin", adminEmail, "BusinessDeleted", "Business", id.ToString(), "Business removed.");
                 ShowMsg("Business deleted.", false);
                 clear();
@@ -221,19 +219,19 @@ namespace QueueSense.Admin
 
             if (!imageUpload()) return;
 
-            int cid = emp.GetCategoryIdByName(ddlcat.SelectedValue);
+            int cid = adm.GetCategoryIdByName(ddlcat.SelectedValue);
             string adminEmail = app_security.GetSessionString("unm");
 
             if (Button1.Text == "Save" || Button1.Text == "Save Business")
             {
-                if (emp.EmailExists(eml) || new register_bl().EmailExists(eml))
+                if (adm.BusinessEmailExists(eml) || adm.UserEmailExists(eml))
                 {
                     ShowMsg("Another account already uses this email address.", true);
                     return;
                 }
 
                 string tempPass = Guid.NewGuid().ToString("N").Substring(0, 12);
-                emp.insert(cid, fnmOwner, app_security.NormalizePhone(phn), eml, bnm, ddlcat.SelectedValue, addr, capVal.ToString(), txtopen.Text.Trim(), txtclose.Text.Trim(), tempPass, drpst.SelectedValue, fnm);
+                adm.CreateBusiness(cid, fnmOwner, app_security.NormalizePhone(phn), eml, bnm, ddlcat.SelectedValue, addr, capVal.ToString(), txtopen.Text.Trim(), txtclose.Text.Trim(), tempPass, drpst.SelectedValue, fnm);
                 app_security.LogAudit("admin", adminEmail, "BusinessCreated", "Business", bnm, "Created by admin; business should use Forgot Password to set credentials.");
                 ShowMsg("Business saved! The owner should use Forgot Password to set their login password.", false);
                 clear();
@@ -242,18 +240,17 @@ namespace QueueSense.Admin
             else if (ViewState["id"] != null)
             {
                 int id = Convert.ToInt32(ViewState["id"]);
-                if (emp.EmailExists(eml, id) || new register_bl().EmailExists(eml))
+                if (adm.BusinessEmailExists(eml, id) || adm.UserEmailExists(eml))
                 {
                     ShowMsg("Another account already uses this email address.", true);
                     return;
                 }
 
                 string img = (fnm != "") ? fnm : (ViewState["img"] != null ? ViewState["img"].ToString() : "");
-                emp.update(id, cid, fnmOwner, app_security.NormalizePhone(phn), eml, bnm, ddlcat.SelectedValue, addr, capVal.ToString(), txtopen.Text.Trim(), txtclose.Text.Trim(), "", drpst.SelectedValue, img);
+                adm.UpdateBusiness(id, cid, fnmOwner, app_security.NormalizePhone(phn), eml, bnm, ddlcat.SelectedValue, addr, capVal.ToString(), txtopen.Text.Trim(), txtclose.Text.Trim(), "", drpst.SelectedValue, img);
                 app_security.LogAudit("admin", adminEmail, "BusinessUpdated", "Business", id.ToString(), "Updated " + bnm + " (" + drpst.SelectedValue + ")");
 
-                notification_bl notif = new notification_bl();
-                notif.insert("business", bnm, "Account Status: " + drpst.SelectedValue, "Admin updated your business profile / status to " + drpst.SelectedValue + ".", drpst.SelectedValue == "Active" ? "success" : "warning");
+                adm.CreateNotification("business", bnm, "Account Status: " + drpst.SelectedValue, "Admin updated your business profile / status to " + drpst.SelectedValue + ".", drpst.SelectedValue == "Active" ? "success" : "warning");
 
                 ShowMsg("Business updated successfully.", false);
                 clear();
@@ -263,19 +260,21 @@ namespace QueueSense.Admin
 
         protected void btnDownloadReport_Click(object sender, EventArgs e)
         {
-            SqlConnection con = emp.getcon();
             string msg;
-            if (!crystal_report_helper.ExportPdf(
-                Server,
-                Response,
-                con,
-                "SELECT Id, FullName, Phone, Email, BusinessName, Category, Address, Capacity, OpenTime, CloseTime, '***' AS Password, Status, Image, CatId FROM dbo.Business",
-                "~/business_data.xml",
-                "~/BusinessReport.rpt",
-                "Businesses_Report",
-                out msg))
+            using (SqlConnection con = adm.getcon())
             {
-                ShowMsg(Server.HtmlEncode(msg), true);
+                if (!crystal_report_helper.ExportPdf(
+                    Server,
+                    Response,
+                    con,
+                    "SELECT Id, FullName, Phone, Email, BusinessName, Category, Address, Capacity, OpenTime, CloseTime, '***' AS Password, Status, Image, CatId FROM dbo.Business",
+                    "~/business_data.xml",
+                    "~/BusinessReport.rpt",
+                    "Businesses_Report",
+                    out msg))
+                {
+                    ShowMsg(Server.HtmlEncode(msg), true);
+                }
             }
         }
 

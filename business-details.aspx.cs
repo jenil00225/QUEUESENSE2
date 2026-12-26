@@ -9,8 +9,7 @@ namespace QueueSense
     {
         protected global::System.Web.UI.WebControls.DataList DataList1;
 
-        business_bl emp;
-        favorite_bl fav;
+        user_bl usr;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -32,14 +31,14 @@ namespace QueueSense
 
         void startcon()
         {
-            emp = new business_bl();
+            usr = new user_bl();
         }
 
         void filldatalist()
         {
             int id = 0;
             int.TryParse(Request.QueryString["id"], out id);
-            ds = emp.selectDetailsWithIcon(id);
+            ds = usr.GetBusinessDetailsWithIcon(id);
 
             if (ds.Tables.Count > 0)
             {
@@ -48,15 +47,10 @@ namespace QueueSense
                 string uEmail = app_security.GetSessionString("unm");
                 bool isUserLoggedIn = uEmail != "" && app_security.GetSessionString("role").Equals("user", StringComparison.OrdinalIgnoreCase);
 
-                if (isUserLoggedIn)
-                {
-                    fav = new favorite_bl();
-                }
-
                 for (int i = 0; i < dt.Rows.Count; i++)
                 {
                     int bizId = Convert.ToInt32(dt.Rows[i]["Id"]);
-                    dt.Rows[i]["IsFav"] = isUserLoggedIn && fav.isFavorite(uEmail, bizId);
+                    dt.Rows[i]["IsFav"] = isUserLoggedIn && usr.IsFavorite(uEmail, bizId);
                 }
 
                 DataList1.DataSource = dt;
@@ -75,9 +69,8 @@ namespace QueueSense
                 }
 
                 int bizId = Convert.ToInt32(e.CommandArgument);
-                fav = new favorite_bl();
                 int uid = app_security.GetSessionId("uid");
-                fav.toggle(app_security.GetSessionString("unm"), bizId, uid > 0 ? (int?)uid : null);
+                usr.ToggleFavorite(app_security.GetSessionString("unm"), bizId, uid > 0 ? (int?)uid : null);
                 filldatalist();
             }
         }

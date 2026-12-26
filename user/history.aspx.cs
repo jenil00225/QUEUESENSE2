@@ -7,7 +7,7 @@ namespace QueueSense.User
     public partial class History : Page
     {
         protected global::System.Web.UI.WebControls.GridView GridView1;
-        queue_bl q;
+        user_bl usr;
 
         protected void Page_Init(object sender, EventArgs e)
         {
@@ -26,8 +26,8 @@ namespace QueueSense.User
         {
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            q = new queue_bl();
-            GridView1.DataSource = q.selectbyUserOwned(uid, uName);
+            usr = new user_bl();
+            GridView1.DataSource = usr.GetUserQueues(uid, uName);
             GridView1.DataBind();
         }
     }

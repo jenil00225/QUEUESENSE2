@@ -22,10 +22,13 @@ Derived directly from your reference project (`MCA_3_T-main`) and the existing Q
 
 ## 2. Business Logic (`*_bl.cs`) Rules
 
-### Mandatory Business Module Rule
-- **All Business pages (`business/*.aspx.cs`) must call ONLY the single shared `business_bl.cs` class.**
-- Never create per-page Business Logic files (`business_login_bl.cs`, `business_queue_bl.cs`, `business_report_bl.cs`, etc.).
-- Keep shared User/Admin/Public data logic in shared module-level `*_bl.cs` classes without duplicating SQL directly inside `.aspx.cs` code-behind files.
+### Mandatory Three-Panel Business Logic Architecture
+- **Exactly ONE Business Logic file per panel:**
+  - **Business Panel (`business/*.aspx.cs`)** → `business_bl.cs`
+  - **User Panel (`user/*.aspx.cs`)** → `user_bl.cs`
+  - **Admin Panel (`admin/*.aspx.cs`)** → `admin_bl.cs`
+- Never create per-page Business Logic files (`business_login_bl.cs`, `business_queue_bl.cs`, `user_profile_bl.cs`, `admin_users_bl.cs`, etc.) or separate table-level `*_bl.cs` files.
+- Shared utility helpers remain separate (`app_security.cs`, `crystal_report_helper.cs`).
 
 ### Reference Pattern from `MCA_3_T-main/emp_bl.cs` (Hardened for Production)
 From `emp_bl.cs`:

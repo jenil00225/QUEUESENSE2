@@ -126,18 +126,9 @@
     </Compile>
     <Compile Include="app_security.cs" />
     <Compile Include="crystal_report_helper.cs" />
-    <Compile Include="register_bl.cs" />
-    <Compile Include="category_bl.cs" />
+    <Compile Include="admin_bl.cs" />
     <Compile Include="business_bl.cs" />
-    <Compile Include="complaint_bl.cs" />
-    <Compile Include="queue_bl.cs" />
-    <Compile Include="review_bl.cs" />
-    <Compile Include="counter_bl.cs" />
-    <Compile Include="crowd_bl.cs" />
-    <Compile Include="notification_bl.cs" />
-    <Compile Include="favorite_bl.cs" />
-    <Compile Include="settings_bl.cs" />
-    <Compile Include="content_bl.cs" />
+    <Compile Include="user_bl.cs" />
     <Compile Include="Site.Master.cs">
       <DependentUpon>Site.Master</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>

@@ -7,9 +7,7 @@ namespace QueueSense
 {
     public partial class Explore : Page
     {
-        category_bl cat;
-        business_bl biz;
-        favorite_bl fav;
+        user_bl usr;
         DataSet ds;
         protected int SelectedCatId = 0;
         protected string SelectedCategory = "";
@@ -32,6 +30,7 @@ namespace QueueSense
 
             if (!IsPostBack)
             {
+                usr = new user_bl();
                 fillcategories();
                 filldatalist();
             }
@@ -39,35 +38,33 @@ namespace QueueSense
 
         void fillcategories()
         {
-            cat = new category_bl();
-            cat.getcon();
+            if (usr == null) usr = new user_bl();
             if (SelectedCatId > 0 && SelectedCategory == "")
             {
-                ds = cat.selectbyId(SelectedCatId);
+                ds = usr.GetCategoryById(SelectedCatId);
                 if (ds.Tables[0].Rows.Count > 0)
                 {
                     SelectedCategory = ds.Tables[0].Rows[0]["CategoryName"].ToString();
                 }
             }
-            DataListCat.DataSource = cat.selectActive();
+            DataListCat.DataSource = usr.GetActiveCategories();
             DataListCat.DataBind();
         }
 
         void filldatalist()
         {
-            biz = new business_bl();
-            biz.getcon();
+            if (usr == null) usr = new user_bl();
             if (SelectedCatId > 0)
             {
-                ds = biz.selectbyCategoryId(SelectedCatId);
+                ds = usr.GetBusinessesByCategoryId(SelectedCatId);
             }
             else if (!string.IsNullOrEmpty(SelectedCategory))
             {
-                ds = biz.selectbyCategory(SelectedCategory);
+                ds = usr.GetBusinessesByCategory(SelectedCategory);
             }
             else
             {
-                ds = biz.selectActiveExplore();
+                ds = usr.GetActiveBusinesses();
             }
 
             if (ds.Tables.Count > 0)
@@ -77,16 +74,10 @@ namespace QueueSense
                 string uEmail = Session["unm"] != null ? Session["unm"].ToString() : "";
                 bool isUserLoggedIn = uEmail != "" && Session["role"] != null && Session["role"].ToString().Equals("user", StringComparison.OrdinalIgnoreCase);
 
-                if (isUserLoggedIn)
-                {
-                    fav = new favorite_bl();
-                    fav.getcon();
-                }
-
                 for (int i = 0; i < dt.Rows.Count; i++)
                 {
                     int bizId = Convert.ToInt32(dt.Rows[i]["Id"]);
-                    dt.Rows[i]["IsFav"] = isUserLoggedIn && fav.isFavorite(uEmail, bizId);
+                    dt.Rows[i]["IsFav"] = isUserLoggedIn && usr.IsFavorite(uEmail, bizId);
                 }
 
                 DataList1.DataSource = dt;
@@ -121,9 +112,9 @@ namespace QueueSense
                 }
 
                 int bizId = Convert.ToInt32(e.CommandArgument);
-                fav = new favorite_bl();
-                fav.getcon();
-                fav.toggle(Session["unm"].ToString(), bizId);
+                usr = new user_bl();
+                int uid = app_security.GetSessionId("uid");
+                usr.ToggleFavorite(Session["unm"].ToString(), bizId, uid > 0 ? (int?)uid : null);
                 filldatalist();
             }
         }

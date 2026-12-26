@@ -5,9 +5,7 @@ namespace QueueSense
 {
     public partial class Index : Page
     {
-        category_bl cat;
-        business_bl biz;
-        queue_bl q;
+        user_bl usr;
         protected string HeroBizName = "QueueSense";
         protected string HeroBizCategory = "Live Digital Queues";
         protected int HeroWaitingCount = 0;
@@ -22,6 +20,7 @@ namespace QueueSense
 
             if (!IsPostBack)
             {
+                usr = new user_bl();
                 filldatalist();
                 fillBusiness();
                 fillHero();
@@ -30,9 +29,7 @@ namespace QueueSense
 
         void fillHero()
         {
-            biz = new business_bl();
-            biz.getcon();
-            System.Data.DataSet dsBiz = biz.selectActiveExplore();
+            System.Data.DataSet dsBiz = usr.GetActiveBusinesses();
             if (dsBiz.Tables.Count > 0 && dsBiz.Tables[0].Rows.Count > 0)
             {
                 HeroActiveBusinesses = dsBiz.Tables[0].Rows.Count;
@@ -40,9 +37,7 @@ namespace QueueSense
                 HeroBizCategory = dsBiz.Tables[0].Rows[0]["Category"].ToString();
             }
 
-            q = new queue_bl();
-            q.getcon();
-            System.Data.DataSet dsQ = q.select();
+            System.Data.DataSet dsQ = usr.GetAllQueues();
             if (dsQ.Tables.Count > 0 && dsQ.Tables[0].Rows.Count > 0)
             {
                 HeroLatestToken = dsQ.Tables[0].Rows[0]["TokenNumber"].ToString();
@@ -59,9 +54,7 @@ namespace QueueSense
 
         void filldatalist()
         {
-            cat = new category_bl();
-            cat.getcon();
-            DataList1.DataSource = cat.selectActive();
+            DataList1.DataSource = usr.GetActiveCategories();
             DataList1.DataBind();
         }
 
@@ -77,9 +70,7 @@ namespace QueueSense
 
         void fillBusiness()
         {
-            biz = new business_bl();
-            biz.getcon();
-            rptHomeBusinesses.DataSource = biz.selectActiveExplore();
+            rptHomeBusinesses.DataSource = usr.GetActiveBusinesses();
             rptHomeBusinesses.DataBind();
         }
     }

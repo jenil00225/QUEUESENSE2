@@ -14,7 +14,7 @@ namespace QueueSense.Admin
 {
     public partial class Categories : System.Web.UI.Page
     {
-        category_bl emp;
+        admin_bl emp;
         DataSet ds;
 
         static string Crypath = "";
@@ -35,7 +35,7 @@ namespace QueueSense.Admin
 
         void startcon()
         {
-            emp = new category_bl();
+            emp = new admin_bl();
         }
 
         void clear()
@@ -51,10 +51,10 @@ namespace QueueSense.Admin
         void fillGrid()
         {
             startcon();
-            GridView1.DataSource = emp.select();
+            GridView1.DataSource = emp.GetCategories();
             GridView1.DataBind();
 
-            GridViewCategoryPerf.DataSource = emp.selectCategoryPerformance();
+            GridViewCategoryPerf.DataSource = emp.GetCategoryPerformance();
             GridViewCategoryPerf.DataBind();
         }
 
@@ -62,7 +62,7 @@ namespace QueueSense.Admin
         {
             if (ViewState["id"] == null) return;
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
+            ds = emp.GetCategoryById(Convert.ToInt32(ViewState["id"]));
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             txtnm.Text = ds.Tables[0].Rows[0]["CategoryName"].ToString();
@@ -94,7 +94,7 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                emp.delete(id);
+                emp.DeleteCategory(id);
                 app_security.LogAudit("admin", adminEmail, "CategoryDeleted", "Category", id.ToString(), "Category removed by administrator.");
                 ShowMsg("Category deleted.", false);
                 clear();
@@ -123,7 +123,7 @@ namespace QueueSense.Admin
 
             if (Button1.Text == "Save" || Button1.Text == "Save Category")
             {
-                emp.insert(name, "", cap, "", status);
+                emp.CreateCategory(name, "", cap, "", status);
                 app_security.LogAudit("admin", adminEmail, "CategoryCreated", "Category", name, "Created category (" + status + ").");
                 ShowMsg("Category created.", false);
                 clear();
@@ -137,7 +137,7 @@ namespace QueueSense.Admin
                     return;
                 }
                 int id = Convert.ToInt32(ViewState["id"]);
-                emp.update(id, name, "", cap, "", status);
+                emp.UpdateCategory(id, name, "", cap, "", status);
                 app_security.LogAudit("admin", adminEmail, "CategoryUpdated", "Category", id.ToString(), "Updated category '" + name + "' (" + status + ").");
                 ShowMsg("Category updated.", false);
                 clear();

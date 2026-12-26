@@ -50,8 +50,7 @@ namespace QueueSense.Admin
         protected global::System.Web.UI.WebControls.Button btnRefreshAudit;
         protected global::System.Web.UI.WebControls.GridView GridViewAuditLogs;
 
-        settings_bl st;
-        content_bl cms;
+        admin_bl adm;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -72,8 +71,8 @@ namespace QueueSense.Admin
 
         void loadSettings()
         {
-            st = new settings_bl();
-            ds = st.select();
+            adm = new admin_bl();
+            ds = adm.GetSettings();
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -91,8 +90,8 @@ namespace QueueSense.Admin
 
         void loadAboutCms()
         {
-            cms = new content_bl();
-            DataSet dsA = cms.selectAbout();
+            adm = new admin_bl();
+            DataSet dsA = adm.GetAboutPage();
             if (dsA.Tables.Count > 0 && dsA.Tables[0].Rows.Count > 0)
             {
                 DataRow r = dsA.Tables[0].Rows[0];
@@ -114,8 +113,8 @@ namespace QueueSense.Admin
 
         void loadHowCms()
         {
-            cms = new content_bl();
-            DataSet dsH = cms.selectHowHeader();
+            adm = new admin_bl();
+            DataSet dsH = adm.GetHowItWorksHeader();
             if (dsH.Tables.Count > 0 && dsH.Tables[0].Rows.Count > 0)
             {
                 DataRow r = dsH.Tables[0].Rows[0];
@@ -126,7 +125,7 @@ namespace QueueSense.Admin
                 txtHowCtaDesc.Text = r["CtaDescription"].ToString();
             }
 
-            GridViewSteps.DataSource = cms.selectHowSteps();
+            GridViewSteps.DataSource = adm.GetHowItWorksSteps();
             GridViewSteps.DataBind();
         }
 
@@ -163,8 +162,8 @@ namespace QueueSense.Admin
                 return;
             }
 
-            st = new settings_bl();
-            st.update(pName, email, lowPct, modPct, prefix, chkAutoNotifs.Checked, chkAllowReg.Checked);
+            adm = new admin_bl();
+            adm.UpdateSettings(pName, email, lowPct, modPct, prefix, chkAutoNotifs.Checked, chkAllowReg.Checked);
 
             app_security.LogAudit("admin", app_security.GetSessionString("unm"), "SettingsUpdated", "Settings", "1",
                 "LowMax=" + lowPct + ", ModMax=" + modPct + ", Prefix=" + prefix + ", AllowReg=" + chkAllowReg.Checked);
@@ -177,8 +176,8 @@ namespace QueueSense.Admin
 
         protected void btnResetDefaults_Click(object sender, EventArgs e)
         {
-            st = new settings_bl();
-            st.resetDefaults();
+            adm = new admin_bl();
+            adm.ResetSettingsDefaults();
             app_security.LogAudit("admin", app_security.GetSessionString("unm"), "SettingsResetDefaults", "Settings", "1", "Reset platform settings to defaults.");
             lblMsg.CssClass = "block text-xs font-semibold text-emerald-700 pt-1";
             lblMsg.Text = "Settings reset to default values.";
@@ -188,8 +187,8 @@ namespace QueueSense.Admin
 
         protected void btnSaveAbout_Click(object sender, EventArgs e)
         {
-            cms = new content_bl();
-            cms.updateAbout(
+            adm = new admin_bl();
+            adm.UpdateAboutPage(
                 txtAboutBadge.Text.Trim(),
                 txtAboutTitle.Text.Trim(),
                 txtAboutDesc.Text.Trim(),
@@ -211,8 +210,8 @@ namespace QueueSense.Admin
 
         protected void btnSaveHowHeader_Click(object sender, EventArgs e)
         {
-            cms = new content_bl();
-            cms.updateHowHeader(
+            adm = new admin_bl();
+            adm.UpdateHowItWorksHeader(
                 txtHowBadge.Text.Trim(),
                 txtHowTitle.Text.Trim(),
                 txtHowDesc.Text.Trim(),
@@ -237,13 +236,13 @@ namespace QueueSense.Admin
             int.TryParse(txtStepNo.Text.Trim(), out stepNo);
             if (stepNo <= 0) stepNo = 1;
 
-            cms = new content_bl();
+            adm = new admin_bl();
             string adminEmail = app_security.GetSessionString("unm");
 
             if (btnSaveStep.Text == "Update Step" && ViewState["stepId"] != null)
             {
                 int sid = Convert.ToInt32(ViewState["stepId"]);
-                cms.updateHowStep(
+                adm.UpdateHowItWorksStep(
                     sid,
                     stepNo,
                     txtStepTag.Text.Trim(),
@@ -259,7 +258,7 @@ namespace QueueSense.Admin
             }
             else
             {
-                cms.insertHowStep(
+                adm.AddHowItWorksStep(
                     stepNo,
                     txtStepTag.Text.Trim(),
                     txtStepTitle.Text.Trim(),
@@ -281,12 +280,12 @@ namespace QueueSense.Admin
 
         protected void GridViewSteps_RowCommand(object sender, GridViewCommandEventArgs e)
         {
-            cms = new content_bl();
+            adm = new admin_bl();
             int id = Convert.ToInt32(e.CommandArgument);
 
             if (e.CommandName == "cmd_edt_step")
             {
-                DataSet dsStep = cms.selectHowStepById(id);
+                DataSet dsStep = adm.GetHowItWorksStepById(id);
                 if (dsStep.Tables.Count > 0 && dsStep.Tables[0].Rows.Count > 0)
                 {
                     DataRow r = dsStep.Tables[0].Rows[0];
@@ -305,7 +304,7 @@ namespace QueueSense.Admin
             }
             else if (e.CommandName == "cmd_del_step")
             {
-                cms.deleteHowStep(id);
+                adm.DeleteHowItWorksStep(id);
                 app_security.LogAudit("admin", app_security.GetSessionString("unm"), "HowStepDeleted", "HowItWorksSteps", id.ToString(), "Deleted workflow step.");
                 lblHowMsg.CssClass = "block text-xs font-semibold text-emerald-700";
                 lblHowMsg.Text = "Workflow step deleted from how-it-works.aspx.";

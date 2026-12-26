@@ -6,8 +6,7 @@ namespace QueueSense.User
 {
     public partial class Reviews : System.Web.UI.Page
     {
-        review_bl emp;
-        business_bl biz;
+        user_bl emp;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -29,13 +28,12 @@ namespace QueueSense.User
 
         void startcon()
         {
-            emp = new review_bl();
-            biz = new business_bl();
+            emp = new user_bl();
         }
 
         void fillBusiness()
         {
-            ds = biz.selectActiveExplore();
+            ds = emp.GetActiveBusinesses();
             drpbiz.Items.Clear();
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -60,7 +58,7 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            GridView1.DataSource = emp.selectbyUserOwned(uid, uName);
+            GridView1.DataSource = emp.GetUserReviews(uid, uName);
             GridView1.DataBind();
         }
 
@@ -69,7 +67,7 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            DataRow row = emp.selectByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
+            DataRow row = emp.GetUserReviewByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
             if (row == null)
             {
                 lblMsg.ForeColor = System.Drawing.Color.Red;
@@ -100,7 +98,7 @@ namespace QueueSense.User
             }
             else if (e.CommandName == "cmd_dlt")
             {
-                if (!emp.deleteOwned(id, uid, uName))
+                if (!emp.DeleteReviewOwned(id, uid, uName))
                 {
                     lblMsg.ForeColor = System.Drawing.Color.Red;
                     lblMsg.Text = "Unauthorized delete rejected.";
@@ -125,10 +123,7 @@ namespace QueueSense.User
 
             if (Button1.Text == "Submit Review")
             {
-                emp.insert(drpbiz.SelectedValue, uName, drprt.SelectedValue, comment, "Pending", uid > 0 ? (int?)uid : null);
-
-                notification_bl notif = new notification_bl();
-                notif.insert("business", drpbiz.SelectedValue, "New Customer Review", uName + " rated your business " + drprt.SelectedValue + " stars.", "info");
+                emp.SubmitReview(drpbiz.SelectedValue, uName, drprt.SelectedValue, comment, "Pending", uid > 0 ? (int?)uid : null);
 
                 lblMsg.ForeColor = System.Drawing.Color.Green;
                 lblMsg.Text = "Review submitted successfully!";
@@ -137,7 +132,7 @@ namespace QueueSense.User
             }
             else if (ViewState["id"] != null)
             {
-                if (emp.updateOwned(Convert.ToInt32(ViewState["id"]), uid, uName, drpbiz.SelectedValue, drprt.SelectedValue, comment))
+                if (emp.UpdateReviewOwned(Convert.ToInt32(ViewState["id"]), uid, uName, drpbiz.SelectedValue, drprt.SelectedValue, comment))
                 {
                     lblMsg.ForeColor = System.Drawing.Color.Green;
                     lblMsg.Text = "Review updated successfully!";

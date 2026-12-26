@@ -6,10 +6,7 @@ namespace QueueSense.User
 {
     public partial class MyQueue : System.Web.UI.Page
     {
-        queue_bl emp;
-        business_bl biz;
-        counter_bl cnt;
-        crowd_bl crd;
+        user_bl emp;
         DataSet ds;
 
         protected void Page_Init(object sender, EventArgs e)
@@ -36,15 +33,12 @@ namespace QueueSense.User
 
         void startcon()
         {
-            emp = new queue_bl();
-            biz = new business_bl();
-            cnt = new counter_bl();
-            crd = new crowd_bl();
+            emp = new user_bl();
         }
 
         void fillBusiness()
         {
-            ds = biz.selectActiveExplore();
+            ds = emp.GetActiveBusinesses();
             drpbiz.Items.Clear();
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -76,7 +70,7 @@ namespace QueueSense.User
             string selectedBiz = drpbiz.SelectedValue;
             if (!string.IsNullOrEmpty(selectedBiz))
             {
-                ds = cnt.selectbyBusiness(selectedBiz);
+                ds = emp.GetBusinessCounters(selectedBiz);
                 if (ds.Tables.Count > 0)
                 {
                     for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
@@ -122,10 +116,10 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            GridView1.DataSource = emp.selectbyUserOwned(uid, uName);
+            GridView1.DataSource = emp.GetUserQueues(uid, uName);
             GridView1.DataBind();
 
-            GridViewCrowd.DataSource = crd.select();
+            GridViewCrowd.DataSource = emp.GetAllCrowdRecords();
             GridViewCrowd.DataBind();
         }
 
@@ -134,7 +128,7 @@ namespace QueueSense.User
             startcon();
             int uid = app_security.GetSessionId("uid");
             string uName = app_security.GetSessionString("name");
-            DataRow row = emp.selectByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
+            DataRow row = emp.GetUserQueueByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
             if (row == null)
             {
                 lblMsg.ForeColor = System.Drawing.Color.Red;

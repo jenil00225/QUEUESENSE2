@@ -7,7 +7,7 @@ namespace QueueSense.User
 {
     public partial class Profile : System.Web.UI.Page
     {
-        register_bl regi;
+        user_bl regi;
         string path, fnm;
         DataSet ds;
 
@@ -27,7 +27,7 @@ namespace QueueSense.User
 
         void startcon()
         {
-            regi = new register_bl();
+            regi = new user_bl();
         }
 
         bool imageUpload()
@@ -69,7 +69,7 @@ namespace QueueSense.User
         {
             startcon();
             int uid = app_security.GetSessionId("uid");
-            ds = uid > 0 ? regi.selectbyId(uid) : regi.selectbyEmail(app_security.GetSessionString("unm"));
+            ds = uid > 0 ? regi.GetUserById(uid) : regi.GetUserByEmail(app_security.GetSessionString("unm"));
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -128,7 +128,7 @@ namespace QueueSense.User
                 lblMsg.Text = "Please enter a valid phone number (7-15 digits).";
                 return;
             }
-            if (regi.EmailExists(eml, uid) || new business_bl().EmailExists(eml))
+            if (regi.EmailExists(eml, uid) || regi.BusinessEmailExists(eml))
             {
                 lblMsg.ForeColor = System.Drawing.Color.Red;
                 lblMsg.Text = "Another account already uses this email address.";
@@ -147,7 +147,7 @@ namespace QueueSense.User
                 fnm = ViewState["img"].ToString();
             }
 
-            regi.update(uid, nm, eml, phn, newPass, fnm);
+            regi.UpdateUserProfile(uid, nm, eml, phn, newPass, fnm);
             Session["unm"] = eml;
             Session["name"] = nm;
             lblMsg.ForeColor = System.Drawing.Color.Green;
