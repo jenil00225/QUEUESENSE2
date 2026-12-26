@@ -326,7 +326,7 @@ namespace QueueSense
                 cmd.Parameters.AddWithValue("@ip", (ipAddress ?? string.Empty).Trim());
                 con.Open();
                 int count = Convert.ToInt32(cmd.ExecuteScalar());
-                return count >= 3;
+                return count >= 5;
             }
         }
 
