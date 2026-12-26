@@ -44,8 +44,8 @@ namespace QueueSense.Admin
             if (dsStats.Tables.Contains("Summary") && dsStats.Tables["Summary"].Rows.Count > 0)
             {
                 DataRow s = dsStats.Tables["Summary"].Rows[0];
-                lblTotalUsers.Text = s["GenuineUsers"].ToString();
-                lblDemoNote.Text = "Active accounts (" + s["DemoUsers"].ToString() + " inactive excluded)";
+                lblTotalUsers.Text = s["TotalUsers"].ToString();
+                lblDemoNote.Text = s["ActiveUsers"].ToString() + " active accounts";
                 lblTotalBiz.Text = s["TotalBusinesses"].ToString();
                 lblPendingBiz.Text = s["PendingBusinesses"].ToString() + " Pending";
                 lblTotalCats.Text = s["ActiveCategories"].ToString();

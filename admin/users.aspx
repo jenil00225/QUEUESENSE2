@@ -130,10 +130,10 @@
                   <HeaderStyle CssClass="text-right" />
                   <ItemStyle CssClass="text-right whitespace-nowrap space-x-1" />
                   <ItemTemplate>
-                    <asp:LinkButton ID="lnkToggle" runat="server" CommandName="cmd_toggle" CommandArgument='<%# Eval("Id") %>' Visible='<%# !Convert.ToBoolean(Eval("IsDemo")) %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">
+                    <asp:LinkButton ID="lnkToggle" runat="server" CommandName="cmd_toggle" CommandArgument='<%# Eval("Id") %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">
                       <%# Convert.ToBoolean(Eval("IsActive")) ? "Deactivate" : "Activate" %>
                     </asp:LinkButton>
-                    <asp:LinkButton ID="LinkButton1" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Visible='<%# !Convert.ToBoolean(Eval("IsDemo")) %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">Edit</asp:LinkButton>
+                    <asp:LinkButton ID="LinkButton1" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">Edit</asp:LinkButton>
                     <asp:LinkButton ID="LinkButton2" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' OnClientClick="return confirm('Delete this user record?');" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2 text-xs">Delete</asp:LinkButton>
                   </ItemTemplate>
                 </asp:TemplateField>

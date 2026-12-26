@@ -191,7 +191,6 @@ namespace QueueSense
                     app_security.NormalizePhone(phone),
                     pass,
                     fnm,
-                    isDemo: false,
                     isActive: true
                 );
 

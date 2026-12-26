@@ -24,7 +24,6 @@ namespace QueueSense
         private const int SaltSize = 16;
         private const int HashSize = 32;
         private const int Iterations = 10000;
-        public const string DemoLockedPassword = "!DEMO_LOCKED!";
 
         public static string ConnectionString
         {
@@ -60,11 +59,6 @@ namespace QueueSense
         public static bool VerifyPassword(string plainPassword, string storedHash)
         {
             if (string.IsNullOrEmpty(plainPassword) || string.IsNullOrWhiteSpace(storedHash))
-            {
-                return false;
-            }
-
-            if (string.Equals(storedHash, DemoLockedPassword, StringComparison.Ordinal))
             {
                 return false;
             }
@@ -346,7 +340,7 @@ namespace QueueSense
                 }
 
                 using (SqlCommand cmdU = new SqlCommand(
-                    "SELECT TOP 1 Id, Email FROM dbo.Register WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em) AND ISNULL(IsActive,1)=1 AND ISNULL(IsDemo,0)=0", con))
+                    "SELECT TOP 1 Id, Email FROM dbo.Register WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em) AND ISNULL(IsActive,1)=1", con))
                 {
                     cmdU.Parameters.AddWithValue("@em", normalizedEmail);
                     using (SqlDataReader r = cmdU.ExecuteReader())

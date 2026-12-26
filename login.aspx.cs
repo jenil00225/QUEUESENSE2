@@ -97,7 +97,7 @@ namespace QueueSense
                 return;
             }
 
-            // 3. Normal User Account Check (excludes IsDemo=1 and IsActive=0)
+            // 3. Normal User Account Check (excludes IsActive=0)
             int userId;
             string userName, userEmail, failReason;
             if (cs.AuthenticateUser(email, pass, out userId, out userName, out userEmail, out failReason))

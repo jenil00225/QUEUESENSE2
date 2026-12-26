@@ -183,8 +183,8 @@ namespace QueueSense.Admin
                     return;
                 }
 
-                regi.insert(nm, eml, mbl, pass, fnm, isDemo: false, isActive: true);
-                app_security.LogAudit("admin", adminEmail, "UserCreated", "Register", eml, "Created genuine user account.");
+                regi.insert(nm, eml, mbl, pass, fnm, isActive: true);
+                app_security.LogAudit("admin", adminEmail, "UserCreated", "Register", eml, "Created user account.");
                 ShowMsg("User created securely.", false);
                 clear();
                 fillGrid();
@@ -215,20 +215,22 @@ namespace QueueSense.Admin
 
         protected void btnDownloadReport_Click(object sender, EventArgs e)
         {
-            SqlConnection con = regi.getcon();
             string msg;
-            // Only export genuine non-demo users and mask password column for UsersReport.rpt compatibility
-            if (!crystal_report_helper.ExportPdf(
-                Server,
-                Response,
-                con,
-                "SELECT Id, Name, Email, Phone, CASE WHEN ISNULL(IsActive,1)=1 THEN 'Active' ELSE 'Inactive' END AS Password, Image FROM dbo.Register WHERE ISNULL(IsDemo,0)=0",
-                "~/users_data.xml",
-                "~/UsersReport.rpt",
-                "Users_Report",
-                out msg))
+            // Mask password column for UsersReport.rpt compatibility
+            using (SqlConnection con = regi.getcon())
             {
-                ShowMsg(Server.HtmlEncode(msg), true);
+                if (!crystal_report_helper.ExportPdf(
+                    Server,
+                    Response,
+                    con,
+                    "SELECT Id, Name, Email, Phone, CASE WHEN ISNULL(IsActive,1)=1 THEN 'Active' ELSE 'Inactive' END AS Password, Image FROM dbo.Register",
+                    "~/users_data.xml",
+                    "~/UsersReport.rpt",
+                    "Users_Report",
+                    out msg))
+                {
+                    ShowMsg(Server.HtmlEncode(msg), true);
+                }
             }
         }
 
