@@ -51,20 +51,44 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label class="qs-label">Email Address</label>
-                <asp:TextBox ID="txteml" runat="server" placeholder="Enter email address" CssClass="qs-input"></asp:TextBox>
-              </div>
-              <div>
-                <label class="qs-label">New Password (optional)</label>
-                <asp:TextBox ID="txtpass" runat="server" TextMode="Password" placeholder="Leave blank to keep current" CssClass="qs-input"></asp:TextBox>
-              </div>
+            <div>
+              <label class="qs-label">Email Address</label>
+              <asp:TextBox ID="txteml" runat="server" placeholder="Enter email address" CssClass="qs-input"></asp:TextBox>
             </div>
 
             <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold text-emerald-700"></asp:Label>
               <asp:Button ID="Button1" runat="server" Text="Save Changes" OnClick="Button1_Click" CssClass="qs-btn qs-btn-primary py-2 px-5 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Change Password Section -->
+        <div class="qs-panel p-5 sm:p-6 space-y-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Change Password</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Verify your current password to set a new one. Minimum 8 characters with uppercase, lowercase, and a number.</p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="qs-label">Current Password</label>
+                <asp:TextBox ID="txtCurrentPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Enter current password" CssClass="qs-input"></asp:TextBox>
+              </div>
+              <div>
+                <label class="qs-label">New Password</label>
+                <asp:TextBox ID="txtNewPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Enter new password" CssClass="qs-input"></asp:TextBox>
+              </div>
+              <div>
+                <label class="qs-label">Confirm New Password</label>
+                <asp:TextBox ID="txtConfirmPassword" runat="server" TextMode="Password" autocomplete="new-password" data-lpignore="true" placeholder="Re-enter new password" CssClass="qs-input"></asp:TextBox>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <asp:Label ID="lblPwdMsg" runat="server" CssClass="text-xs font-semibold text-emerald-700"></asp:Label>
+              <asp:Button ID="btnChangePassword" runat="server" Text="Update Password" OnClick="btnChangePassword_Click" CssClass="qs-btn qs-btn-primary py-2 px-5 text-xs" />
             </div>
           </div>
         </div>
@@ -76,6 +100,18 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('userSidebarContainer').innerHTML = UI.renderUserSidebar('profile', '../');
+
+      // Prevent browser autofill from pre-populating password inputs on page load
+      ['<%= txtCurrentPassword.ClientID %>', '<%= txtNewPassword.ClientID %>', '<%= txtConfirmPassword.ClientID %>'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.setAttribute('readonly', 'readonly');
+        el.value = '';
+        const unlock = () => el.removeAttribute('readonly');
+        el.addEventListener('focus', unlock, { once: true });
+        el.addEventListener('pointerdown', unlock, { once: true });
+        setTimeout(() => { if (document.activeElement !== el) el.value = ''; }, 120);
+      });
     });
   </script>
 </body>

@@ -86,12 +86,12 @@
               <asp:Label ID="lblHeroTitle" runat="server" Text="No Active Queue Right Now"></asp:Label>
             </h2>
             <p class="text-xs sm:text-sm text-slate-300">
-              <asp:Label ID="lblHeroSub" runat="server" Text="Book a token from Explore or Book & Track Queue to monitor your turn."></asp:Label>
+              <asp:Label ID="lblHeroSub" runat="server" Text="Open Track Queue to monitor your live token position and estimated wait time."></asp:Label>
             </p>
           </div>
           <div class="flex items-center gap-2.5 shrink-0">
             <a href="my-queue.aspx" class="qs-btn qs-btn-primary py-2 px-4 text-xs">
-              Book or Manage Token
+              Track Queue
             </a>
           </div>
         </div>
@@ -117,7 +117,7 @@
               </Columns>
               <EmptyDataTemplate>
                 <div class="py-10 text-center text-slate-500 text-xs">
-                  You haven't booked any queue tokens yet. <a href="my-queue.aspx" class="text-blue-600 font-semibold hover:underline">Book your first token</a>.
+                  You don't have any active queue tokens yet. <a href="my-queue.aspx" class="text-blue-600 font-semibold hover:underline">Open Track Queue</a>.
                 </div>
               </EmptyDataTemplate>
             </asp:GridView>

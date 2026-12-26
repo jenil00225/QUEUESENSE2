@@ -78,7 +78,9 @@ namespace QueueSense.User
                 txtnm.Text = r["Name"].ToString();
                 txteml.Text = r["Email"].ToString();
                 txtmbl.Text = r["Phone"].ToString();
-                txtpass.Text = "";
+                txtCurrentPassword.Text = "";
+                txtNewPassword.Text = "";
+                txtConfirmPassword.Text = "";
 
                 string imgPath = r["Image"].ToString();
                 ViewState["img"] = imgPath;
@@ -108,7 +110,6 @@ namespace QueueSense.User
             string nm = (txtnm.Text ?? "").Trim();
             string eml = (txteml.Text ?? "").Trim();
             string phn = (txtmbl.Text ?? "").Trim();
-            string newPass = (txtpass.Text ?? "").Trim();
 
             if (string.IsNullOrWhiteSpace(nm))
             {
@@ -134,12 +135,6 @@ namespace QueueSense.User
                 lblMsg.Text = "Another account already uses this email address.";
                 return;
             }
-            if (newPass != "" && newPass.Length < 6)
-            {
-                lblMsg.ForeColor = System.Drawing.Color.Red;
-                lblMsg.Text = "New password must be at least 6 characters.";
-                return;
-            }
 
             if (!imageUpload()) return;
             if (fnm == "" && ViewState["img"] != null)
@@ -147,12 +142,48 @@ namespace QueueSense.User
                 fnm = ViewState["img"].ToString();
             }
 
-            regi.UpdateUserProfile(uid, nm, eml, phn, newPass, fnm);
+            // Password updates are handled exclusively via Change Password with current-password verification
+            regi.UpdateUserProfile(uid, nm, eml, phn, "", fnm);
             Session["unm"] = eml;
             Session["name"] = nm;
             lblMsg.ForeColor = System.Drawing.Color.Green;
             lblMsg.Text = "Profile updated securely!";
             fillText();
+        }
+
+        protected void btnChangePassword_Click(object sender, EventArgs e)
+        {
+            startcon();
+            lblPwdMsg.Text = "";
+            int uid = app_security.GetSessionId("uid");
+            string currentPwd = txtCurrentPassword.Text ?? "";
+            string newPwd = txtNewPassword.Text ?? "";
+            string confirmPwd = txtConfirmPassword.Text ?? "";
+
+            // Never echo password values back in the response
+            txtCurrentPassword.Text = "";
+            txtNewPassword.Text = "";
+            txtConfirmPassword.Text = "";
+
+            if (uid <= 0)
+            {
+                lblPwdMsg.ForeColor = System.Drawing.Color.Red;
+                lblPwdMsg.Text = "Session expired. Please sign in again.";
+                return;
+            }
+
+            string errorMsg;
+            if (regi.ChangeUserPassword(uid, currentPwd, newPwd, confirmPwd, out errorMsg))
+            {
+                app_security.LogAudit("user", app_security.GetSessionString("unm"), "UserPasswordChanged", "Register", uid.ToString(), "Changed account password.");
+                lblPwdMsg.ForeColor = System.Drawing.Color.Green;
+                lblPwdMsg.Text = "Password updated successfully.";
+            }
+            else
+            {
+                lblPwdMsg.ForeColor = System.Drawing.Color.Red;
+                lblPwdMsg.Text = Server.HtmlEncode(errorMsg);
+            }
         }
     }
 }

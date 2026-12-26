@@ -180,45 +180,80 @@ namespace QueueSense
             }
         }
 
-        public bool ChangeUserPassword(int userId, string currentPlainPassword, string newPlainPassword, out string errorMsg)
+        public bool ChangeUserPassword(int userId, string currentPlainPassword, string newPlainPassword, string confirmPlainPassword, out string errorMsg)
         {
             errorMsg = string.Empty;
-            if (userId <= 0 || string.IsNullOrWhiteSpace(newPlainPassword) || newPlainPassword.Trim().Length < 6)
-            {
-                errorMsg = "New password must be at least 6 characters.";
-                return false;
-            }
+            if (userId <= 0) { errorMsg = "Session expired. Please sign in again."; return false; }
+            if (string.IsNullOrEmpty(currentPlainPassword)) { errorMsg = "Please enter your current password."; return false; }
+            if (string.IsNullOrEmpty(newPlainPassword)) { errorMsg = "Please enter a new password."; return false; }
+            if (string.IsNullOrEmpty(confirmPlainPassword)) { errorMsg = "Please confirm your new password."; return false; }
 
-            using (SqlConnection con = new SqlConnection(s))
+            try
             {
-                con.Open();
-                string storedHash = string.Empty;
-                using (SqlCommand sel = new SqlCommand("SELECT Password FROM dbo.Register WHERE Id=@id", con))
+                using (SqlConnection con = new SqlConnection(s))
                 {
-                    sel.Parameters.Add("@id", SqlDbType.Int).Value = userId;
-                    object val = sel.ExecuteScalar();
-                    if (val == null || val == DBNull.Value)
+                    con.Open();
+                    string storedHash = string.Empty;
+                    using (SqlCommand sel = new SqlCommand("SELECT TOP 1 Password FROM dbo.Register WHERE Id=@id", con))
                     {
-                        errorMsg = "User account not found.";
+                        sel.Parameters.Add("@id", SqlDbType.Int).Value = userId;
+                        object val = sel.ExecuteScalar();
+                        if (val == null || val == DBNull.Value)
+                        {
+                            errorMsg = "User account not found.";
+                            return false;
+                        }
+                        storedHash = val.ToString();
+                    }
+
+                    // 1. Always verify current password against the database FIRST
+                    if (!app_security.VerifyPassword(currentPlainPassword, storedHash))
+                    {
+                        errorMsg = "Current password is incorrect.";
                         return false;
                     }
-                    storedHash = val.ToString();
-                }
 
-                if (!app_security.VerifyPassword(currentPlainPassword, storedHash))
-                {
-                    errorMsg = "Current password is incorrect.";
-                    return false;
-                }
+                    // 2. Validate new password confirmation, strength, and difference from current
+                    if (newPlainPassword != confirmPlainPassword) { errorMsg = "New password and confirm password do not match."; return false; }
+                    if (newPlainPassword.Length < 8) { errorMsg = "New password must be at least 8 characters long."; return false; }
 
-                using (SqlCommand upd = new SqlCommand("UPDATE dbo.Register SET Password=@pw WHERE Id=@id", con))
-                {
-                    upd.Parameters.Add("@id", SqlDbType.Int).Value = userId;
-                    upd.Parameters.AddWithValue("@pw", app_security.HashPassword(newPlainPassword.Trim()));
-                    upd.ExecuteNonQuery();
+                    bool hasUpper = false, hasLower = false, hasDigit = false;
+                    foreach (char ch in newPlainPassword)
+                    {
+                        if (char.IsUpper(ch)) hasUpper = true;
+                        else if (char.IsLower(ch)) hasLower = true;
+                        else if (char.IsDigit(ch)) hasDigit = true;
+                    }
+                    if (!hasUpper || !hasLower || !hasDigit)
+                    {
+                        errorMsg = "New password must contain at least one uppercase letter, one lowercase letter, and one number.";
+                        return false;
+                    }
+                    if (currentPlainPassword == newPlainPassword)
+                    {
+                        errorMsg = "New password must be different from your current password.";
+                        return false;
+                    }
+
+                    // 3. Only update database after ALL checks pass
+                    using (SqlCommand upd = new SqlCommand("UPDATE dbo.Register SET Password=@pw WHERE Id=@id", con))
+                    {
+                        upd.Parameters.Add("@id", SqlDbType.Int).Value = userId;
+                        upd.Parameters.AddWithValue("@pw", app_security.HashPassword(newPlainPassword));
+                        if (upd.ExecuteNonQuery() <= 0)
+                        {
+                            errorMsg = "Unable to update password. Please try again.";
+                            return false;
+                        }
+                    }
                 }
+                return true;
             }
-            return true;
+            catch (SqlException)
+            {
+                errorMsg = "A database error occurred while updating your password. Please try again later.";
+                return false;
+            }
         }
 
         // ------------------------------------------------------------------

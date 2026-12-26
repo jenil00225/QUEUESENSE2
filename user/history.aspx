@@ -22,7 +22,6 @@
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Visit History</h1>
           <p class="text-xs text-slate-500 hidden sm:block">Past and current queue tokens under your account</p>
         </div>
-        <a href="my-queue.aspx" class="qs-btn qs-btn-primary text-xs px-3.5 py-2 shrink-0">Book Token</a>
       </header>
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-6xl w-full mx-auto space-y-6">
