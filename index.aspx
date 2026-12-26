@@ -12,7 +12,7 @@
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
 
         <!-- Left Hero Copy & Search -->
-        <div class="lg:col-span-7 space-y-6">
+        <div class='<%= Session["unm"] != null ? "lg:col-span-7 space-y-6" : "lg:col-span-12 max-w-3xl space-y-6" %>'>
           <% if (Session["unm"] != null) { %>
             <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold">
               <span class="pulse-dot pulse-dot-low"></span> Signed in as <%= HttpUtility.HtmlEncode(Session["name"] != null ? Session["name"].ToString() : Session["unm"].ToString()) %>
@@ -81,7 +81,8 @@
           </div>
         </div>
 
-        <!-- Right Hero Live Queue Snapshot -->
+        <% if (Session["unm"] != null) { %>
+        <!-- Right Hero Live Queue Snapshot (visible only when signed in) -->
         <div class="lg:col-span-5">
           <div class="qs-panel p-5 sm:p-6 space-y-5">
             <div class="flex items-center justify-between pb-4 border-b border-slate-100">
@@ -125,17 +126,12 @@
               <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-slate-800 text-teal-300 border border-slate-700"><%= HttpUtility.HtmlEncode(HeroLatestStatus) %></span>
             </div>
 
-            <% if (Session["unm"] != null) { %>
-              <a href="user/my-queue.aspx" class="qs-btn qs-btn-primary w-full py-2.5 text-sm">
-                Book Your Token
-              </a>
-            <% } else { %>
-              <a href="login.aspx" class="qs-btn qs-btn-primary w-full py-2.5 text-sm">
-                Sign In to Book Token
-              </a>
-            <% } %>
+            <a href="user/my-queue.aspx" class="qs-btn qs-btn-primary w-full py-2.5 text-sm">
+              Book Your Token
+            </a>
           </div>
         </div>
+        <% } %>
 
       </div>
     </div>

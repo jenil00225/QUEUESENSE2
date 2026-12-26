@@ -23,7 +23,10 @@ namespace QueueSense
                 usr = new user_bl();
                 filldatalist();
                 fillBusiness();
-                fillHero();
+                if (Session["unm"] != null)
+                {
+                    fillHero();
+                }
             }
         }
 
