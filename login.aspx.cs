@@ -43,6 +43,12 @@ namespace QueueSense
                 return;
             }
 
+            if (!IsPostBack && Request.QueryString["stale"] == "1")
+            {
+                lblPassword.Text = "Your page session refreshed. Please sign in again.";
+                lblPassword.ForeColor = System.Drawing.Color.DarkOrange;
+            }
+
             startcon();
         }
 

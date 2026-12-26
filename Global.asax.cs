@@ -48,6 +48,33 @@ namespace QueueSense
             }
         }
 
+        protected void Application_Error(object sender, EventArgs e)
+        {
+            HttpContext ctx = HttpContext.Current;
+            if (ctx == null) return;
+
+            Exception ex = Server.GetLastError();
+            Exception baseEx = ex != null ? ex.GetBaseException() : null;
+            bool isViewStateError =
+                baseEx is System.Web.UI.ViewStateException ||
+                ex is System.Web.UI.ViewStateException ||
+                (ex != null && ex.Message != null && ex.Message.IndexOf("viewstate MAC failed", StringComparison.OrdinalIgnoreCase) >= 0);
+
+            if (isViewStateError)
+            {
+                Server.ClearError();
+                ctx.Response.Clear();
+
+                string appRel = ctx.Request.AppRelativeCurrentExecutionFilePath ?? "";
+                string target = GetRequiredRole(appRel) != null
+                    ? "~/login.aspx?stale=1"
+                    : (ctx.Request.Url != null ? ctx.Request.Url.AbsolutePath + "?stale=1" : "~/login.aspx?stale=1");
+
+                ctx.Response.Redirect(target, false);
+                ctx.ApplicationInstance.CompleteRequest();
+            }
+        }
+
         private static string GetRequiredRole(string appRelativePath)
         {
             if (appRelativePath.StartsWith("~/admin/", StringComparison.OrdinalIgnoreCase))

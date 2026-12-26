@@ -147,15 +147,48 @@ namespace QueueSense
 
         public static void ApplyCsrfProtection(Page page)
         {
-            if (page == null || HttpContext.Current == null || HttpContext.Current.Session == null) return;
-            HttpSessionState session = HttpContext.Current.Session;
-            string key = session["__CsrfKey"] as string;
-            if (string.IsNullOrEmpty(key))
+            if (page == null || HttpContext.Current == null) return;
+            HttpContext ctx = HttpContext.Current;
+            HttpSessionState session = ctx.Session;
+
+            // Authenticated pages bind ViewStateUserKey to the active server-side session secret
+            string unm = session != null ? session["unm"] as string : null;
+            if (!string.IsNullOrEmpty(unm))
             {
-                key = Guid.NewGuid().ToString("N");
-                session["__CsrfKey"] = key;
+                string key = session["__CsrfKey"] as string;
+                if (string.IsNullOrEmpty(key))
+                {
+                    key = Guid.NewGuid().ToString("N");
+                    session["__CsrfKey"] = key;
+                }
+                page.ViewStateUserKey = key;
+                return;
             }
-            page.ViewStateUserKey = key;
+
+            // Unauthenticated forms (login, register, forgot-password, public) bind to an HttpOnly SameSite=Lax cookie
+            // so InProc session timeouts or IIS restarts never break login with false ViewState MAC errors.
+            HttpCookie existingCookie = ctx.Request.Cookies["QS_Csrf"];
+            string cookieKey = existingCookie != null ? existingCookie.Value : null;
+            if (string.IsNullOrEmpty(cookieKey) || cookieKey.Length < 16)
+            {
+                byte[] buf = new byte[16];
+                using (RNGCryptoServiceProvider rng = new RNGCryptoServiceProvider())
+                {
+                    rng.GetBytes(buf);
+                }
+                StringBuilder sb = new StringBuilder(32);
+                foreach (byte b in buf) sb.Append(b.ToString("x2"));
+                cookieKey = sb.ToString();
+
+                HttpCookie newCookie = new HttpCookie("QS_Csrf", cookieKey)
+                {
+                    HttpOnly = true,
+                    SameSite = SameSiteMode.Lax,
+                    Path = "/"
+                };
+                ctx.Response.Cookies.Set(newCookie);
+            }
+            page.ViewStateUserKey = cookieKey;
         }
 
         public static void SetAuthenticatedSession(
