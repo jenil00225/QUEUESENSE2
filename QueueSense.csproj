@@ -58,6 +58,7 @@
     <Reference Include="System.Core" />
     <Reference Include="System.Drawing" />
     <Reference Include="System.Web" />
+    <Reference Include="System.Web.Extensions" />
     <Reference Include="System.Xml" />
     <Reference Include="System.Configuration" />
   </ItemGroup>
@@ -70,10 +71,12 @@
     <Content Include="business-details.aspx" />
     <Content Include="compare.aspx" />
     <Content Include="explore.aspx" />
+    <Content Include="forgot-password.aspx" />
     <Content Include="how-it-works.aspx" />
     <Content Include="index.aspx" />
     <Content Include="login.aspx" />
     <Content Include="register.aspx" />
+    <Content Include="reset-password.aspx" />
     <Content Include="admin\businesses.aspx" />
     <Content Include="admin\categories.aspx" />
     <Content Include="admin\complaints.aspx" />
@@ -121,6 +124,7 @@
     <Compile Include="Global.asax.cs">
       <DependentUpon>Global.asax</DependentUpon>
     </Compile>
+    <Compile Include="app_security.cs" />
     <Compile Include="crystal_report_helper.cs" />
     <Compile Include="register_bl.cs" />
     <Compile Include="category_bl.cs" />
@@ -160,6 +164,10 @@
     <Compile Include="explore.aspx.designer.cs">
       <DependentUpon>explore.aspx</DependentUpon>
     </Compile>
+    <Compile Include="forgot-password.aspx.cs">
+      <DependentUpon>forgot-password.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
+    </Compile>
     <Compile Include="how-it-works.aspx.cs">
       <DependentUpon>how-it-works.aspx</DependentUpon>
       <SubType>ASPXCodeBehind</SubType>
@@ -184,6 +192,10 @@
     </Compile>
     <Compile Include="register.aspx.designer.cs">
       <DependentUpon>register.aspx</DependentUpon>
+    </Compile>
+    <Compile Include="reset-password.aspx.cs">
+      <DependentUpon>reset-password.aspx</DependentUpon>
+      <SubType>ASPXCodeBehind</SubType>
     </Compile>
     <Compile Include="admin\businesses.aspx.cs">
       <DependentUpon>admin\businesses.aspx</DependentUpon>
@@ -315,6 +327,10 @@
     <Compile Include="user\reviews.aspx.designer.cs">
       <DependentUpon>user\reviews.aspx</DependentUpon>
     </Compile>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="MY_CODING_STANDARD.md" />
+    <None Include="Database\migrations\001_security_and_fk_upgrade.sql" />
   </ItemGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">17.0</VisualStudioVersion>

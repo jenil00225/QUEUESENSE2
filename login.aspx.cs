@@ -1,21 +1,18 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Web;
 using System.Web.UI;
-using System.Web.UI.WebControls;
-using System.Data;
-using System.Data.SqlClient;
 
 namespace QueueSense
 {
     public partial class Login : System.Web.UI.Page
     {
-        SqlConnection con;
-        SqlDataAdapter da;
-        DataSet ds;
+        register_bl cs;
+        business_bl biz;
 
-        register_bl cs = new register_bl();
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -28,6 +25,13 @@ namespace QueueSense
 
             if (Request.QueryString["action"] == "logout")
             {
+                string actorRole = app_security.GetSessionString("role");
+                string actorEmail = app_security.GetSessionString("unm");
+                if (!string.IsNullOrEmpty(actorEmail))
+                {
+                    app_security.LogAudit(actorRole, actorEmail, "Logout", actorRole, string.Empty, "Signed out.");
+                }
+
                 Session.Clear();
                 Session.Abandon();
                 if (Request.Cookies["ASP.NET_SessionId"] != null)
@@ -45,74 +49,74 @@ namespace QueueSense
         void startcon()
         {
             cs = new register_bl();
-            cs.getcon();
+            biz = new business_bl();
         }
 
         protected void btnLogin_Click(object sender, EventArgs e)
         {
+            startcon();
+            lblEmail.Text = "";
+            lblPassword.Text = "";
+
             string email = (txtEmail.Text ?? "").Trim();
             string pass = (txtPassword.Text ?? "").Trim();
-            string safeEmail = email.Replace("'", "''");
-            string safePass = pass.Replace("'", "''");
 
-            if (email != "" && pass != "")
+            if (!app_security.IsValidEmail(email) || string.IsNullOrEmpty(pass))
             {
-                // 1. Admin Login Check
-                if (email.Equals("admin@queuesense.io", StringComparison.OrdinalIgnoreCase) && pass == "admin123")
-                {
-                    Session["unm"] = email;
-                    Session["name"] = "Superadmin";
-                    Session["role"] = "admin";
-                    Response.Redirect("admin/dashboard.aspx");
-                    return;
-                }
-
-                con = new SqlConnection();
-                con = cs.getcon();
-
-                // 2. Business / Hospital Login Check (Business Table)
-                da = new SqlDataAdapter("select BusinessName, Category, Status, Email from Business where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
-                ds = new DataSet();
-                da.Fill(ds);
-
-                if (ds.Tables[0].Rows.Count > 0)
-                {
-                    string status = ds.Tables[0].Rows[0]["Status"].ToString().Trim();
-                    if (!status.Equals("Active", StringComparison.OrdinalIgnoreCase))
-                    {
-                        lblPassword.Text = "Your Business account status is '" + status + "'. Please wait for Admin activation.";
-                        lblPassword.ForeColor = System.Drawing.Color.Red;
-                        Response.Write("<script>alert('Your Business account is " + status + ". Please ask Admin to set Status to Active.');</script>");
-                        return;
-                    }
-
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-                    Session["cat"] = ds.Tables[0].Rows[0]["Category"].ToString();
-                    Session["role"] = "business";
-                    Response.Redirect("business/dashboard.aspx");
-                    return;
-                }
-
-                // 3. Normal User Login Check (Register Table)
-                da = new SqlDataAdapter("select Name, Email from Register where LTRIM(RTRIM(LOWER(Email)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and LTRIM(RTRIM(Password))='" + safePass + "'", con);
-                ds = new DataSet();
-                da.Fill(ds);
-
-                if (ds.Tables[0].Rows.Count > 0)
-                {
-                    Session["unm"] = ds.Tables[0].Rows[0]["Email"].ToString();
-                    Session["name"] = ds.Tables[0].Rows[0]["Name"].ToString();
-                    Session["role"] = "user";
-                    Response.Redirect("index.aspx");
-                    return;
-                }
-
-                // 4. Invalid Credentials
-                lblPassword.Text = "Invalid Username or Password";
+                lblPassword.Text = "Please enter a valid email address and password.";
                 lblPassword.ForeColor = System.Drawing.Color.Red;
-                Response.Write("<script>alert('Invalid Username or Password');</script>");
+                return;
             }
+
+            // 1. Admin Login Check (Admins table with PBKDF2-SHA256)
+            int adminId;
+            string adminName, adminEmail;
+            if (cs.AuthenticateAdmin(email, pass, out adminId, out adminName, out adminEmail))
+            {
+                app_security.SetAuthenticatedSession(Session, "admin", adminId, adminEmail, adminName);
+                app_security.LogAudit("admin", adminEmail, "AdminLogin", "Admins", adminId.ToString(), "Administrator signed in.");
+                Response.Redirect("admin/dashboard.aspx", true);
+                return;
+            }
+
+            // 2. Business Account Check (single business_bl.cs)
+            int bizId;
+            string bizName, cat, status, bizEmail;
+            if (biz.AuthenticateBusiness(email, pass, out bizId, out bizName, out cat, out status, out bizEmail))
+            {
+                if (!status.Equals("Active", StringComparison.OrdinalIgnoreCase))
+                {
+                    lblPassword.Text = "Your Business account status is '" + Server.HtmlEncode(status) + "'. Please wait for Admin activation.";
+                    lblPassword.ForeColor = System.Drawing.Color.Red;
+                    return;
+                }
+
+                app_security.SetAuthenticatedSession(Session, "business", bizId, bizEmail, bizName, cat);
+                app_security.LogAudit("business", bizEmail, "BusinessLogin", "Business", bizId.ToString(), bizName + " signed in.");
+                Response.Redirect("business/dashboard.aspx", true);
+                return;
+            }
+
+            // 3. Normal User Account Check (excludes IsDemo=1 and IsActive=0)
+            int userId;
+            string userName, userEmail, failReason;
+            if (cs.AuthenticateUser(email, pass, out userId, out userName, out userEmail, out failReason))
+            {
+                app_security.SetAuthenticatedSession(Session, "user", userId, userEmail, userName);
+                Response.Redirect("index.aspx", true);
+                return;
+            }
+
+            if (!string.IsNullOrEmpty(failReason))
+            {
+                lblPassword.Text = Server.HtmlEncode(failReason);
+                lblPassword.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+
+            // 4. Generic Invalid Credentials
+            lblPassword.Text = "Invalid email address or password.";
+            lblPassword.ForeColor = System.Drawing.Color.Red;
         }
     }
 }

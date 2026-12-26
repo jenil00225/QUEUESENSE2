@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Data;
-using System.Data.SqlClient;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 
@@ -12,9 +11,12 @@ namespace QueueSense
 
         business_bl emp;
         favorite_bl fav;
-        SqlConnection con;
-        SqlDataAdapter da;
         DataSet ds;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -31,29 +33,24 @@ namespace QueueSense
         void startcon()
         {
             emp = new business_bl();
-            emp.getcon();
         }
 
         void filldatalist()
         {
-            con = emp.getcon();
             int id = 0;
             int.TryParse(Request.QueryString["id"], out id);
-            da = new SqlDataAdapter("SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM Business b LEFT JOIN Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) WHERE b.Id='" + id + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
+            ds = emp.selectDetailsWithIcon(id);
 
             if (ds.Tables.Count > 0)
             {
                 DataTable dt = ds.Tables[0];
                 dt.Columns.Add("IsFav", typeof(bool));
-                string uEmail = Session["unm"] != null ? Session["unm"].ToString() : "";
-                bool isUserLoggedIn = uEmail != "" && Session["role"] != null && Session["role"].ToString().Equals("user", StringComparison.OrdinalIgnoreCase);
+                string uEmail = app_security.GetSessionString("unm");
+                bool isUserLoggedIn = uEmail != "" && app_security.GetSessionString("role").Equals("user", StringComparison.OrdinalIgnoreCase);
 
                 if (isUserLoggedIn)
                 {
                     fav = new favorite_bl();
-                    fav.getcon();
                 }
 
                 for (int i = 0; i < dt.Rows.Count; i++)
@@ -71,7 +68,7 @@ namespace QueueSense
         {
             if (e.CommandName == "cmd_fav")
             {
-                if (Session["unm"] == null || Session["role"] == null || !Session["role"].ToString().Equals("user", StringComparison.OrdinalIgnoreCase))
+                if (Session["unm"] == null || !app_security.GetSessionString("role").Equals("user", StringComparison.OrdinalIgnoreCase))
                 {
                     Response.Redirect("login.aspx");
                     return;
@@ -79,8 +76,8 @@ namespace QueueSense
 
                 int bizId = Convert.ToInt32(e.CommandArgument);
                 fav = new favorite_bl();
-                fav.getcon();
-                fav.toggle(Session["unm"].ToString(), bizId);
+                int uid = app_security.GetSessionId("uid");
+                fav.toggle(app_security.GetSessionString("unm"), bizId, uid > 0 ? (int?)uid : null);
                 filldatalist();
             }
         }

@@ -9,6 +9,7 @@ namespace QueueSense.Admin
     public partial class Businesses
     {
         protected global::System.Web.UI.HtmlControls.HtmlForm form1;
+        protected global::System.Web.UI.WebControls.Label lblMsg;
         protected global::System.Web.UI.WebControls.TextBox txtnm;
         protected global::System.Web.UI.WebControls.DropDownList ddlcat;
         protected global::System.Web.UI.WebControls.TextBox txtfnm;
@@ -21,7 +22,12 @@ namespace QueueSense.Admin
         protected global::System.Web.UI.WebControls.DropDownList drpst;
         protected global::System.Web.UI.WebControls.FileUpload flpimg;
         protected global::System.Web.UI.WebControls.Button Button1;
+        protected global::System.Web.UI.WebControls.Button btnCancelEdit;
         protected global::System.Web.UI.WebControls.Button btnDownloadReport;
+        protected global::System.Web.UI.WebControls.TextBox txtSearch;
+        protected global::System.Web.UI.WebControls.DropDownList ddlFilterStatus;
+        protected global::System.Web.UI.WebControls.DropDownList ddlFilterCat;
+        protected global::System.Web.UI.WebControls.Button btnSearch;
         protected global::System.Web.UI.WebControls.GridView GridView1;
     }
 }

@@ -12,12 +12,14 @@ namespace QueueSense.Admin
         protected global::System.Web.UI.WebControls.TextBox txtvn;
         protected global::System.Web.UI.WebControls.TextBox txtcmp;
         protected global::System.Web.UI.WebControls.TextBox txtiss;
-        protected global::System.Web.UI.WebControls.TextBox txtpri;
-        protected global::System.Web.UI.WebControls.TextBox txtst;
+        protected global::System.Web.UI.WebControls.DropDownList ddlPriority;
+        protected global::System.Web.UI.WebControls.DropDownList ddlStatus;
         protected global::System.Web.UI.WebControls.Button Button1;
+        protected global::System.Web.UI.WebControls.Button btnCancelEdit;
         protected global::System.Web.UI.WebControls.Button btnDownloadComplaintPdf;
         protected global::System.Web.UI.WebControls.Button btnDownloadReviewPdf;
         protected global::System.Web.UI.WebControls.Label lblReportMsg;
+        protected global::System.Web.UI.WebControls.Label lblMsg;
         protected global::System.Web.UI.WebControls.GridView GridView1;
         protected global::System.Web.UI.WebControls.GridView GridViewReviews;
     }

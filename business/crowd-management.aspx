@@ -51,7 +51,8 @@
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+            <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold"></asp:Label>
             <asp:Button ID="Button1" runat="server" Text="Broadcast Crowd Status" OnClick="Button1_Click" CssClass="qs-btn qs-btn-secondary text-xs px-5 py-2.5" />
           </div>
         </div>

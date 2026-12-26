@@ -20,18 +20,22 @@
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Users Directory</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Manage registered visitor accounts and export PDF reports</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Manage genuine users, activate/deactivate access, and import dev demo samples</p>
         </div>
-        <asp:Button ID="btnDownloadReport" runat="server" Text="Export PDF" OnClick="btnDownloadReport_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs shrink-0" />
+        <div class="flex items-center gap-2 shrink-0">
+          <asp:Button ID="btnDownloadReport" runat="server" Text="Export PDF" OnClick="btnDownloadReport_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+        </div>
       </header>
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
+
+        <asp:Label ID="lblMsg" runat="server" Visible="false" CssClass="block p-3 rounded-lg text-xs font-medium border"></asp:Label>
 
         <!-- User Form -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
           <div class="border-b border-slate-100 pb-3">
             <h2 class="text-sm sm:text-base font-bold text-slate-900">Manage User Account</h2>
-            <p class="text-xs text-slate-500 mt-0.5">Create a new user or select Edit on a record below to modify details.</p>
+            <p class="text-xs text-slate-500 mt-0.5">Create a user or click Edit on a row below. Passwords are stored securely with PBKDF2.</p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
@@ -48,8 +52,8 @@
               <asp:TextBox ID="txtmbl" runat="server" placeholder="Phone number" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
-              <label class="qs-label">Password</label>
-              <asp:TextBox ID="txtpass" runat="server" placeholder="Password" CssClass="qs-input"></asp:TextBox>
+              <label class="qs-label">Password (min 6 chars)</label>
+              <asp:TextBox ID="txtpass" runat="server" TextMode="Password" placeholder="Leave blank on edit to keep" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Photo (.png / .jpg)</label>
@@ -57,15 +61,35 @@
             </div>
           </div>
 
-          <div class="pt-1">
-            <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+              <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
+            </div>
+
+            <!-- Dev-Only DummyJSON Import -->
+            <div class="flex flex-wrap items-center gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
+              <span class="text-[11px] font-medium text-slate-500">Dev Seed (DummyJSON `limit=50`, `IsDemo=1`):</span>
+              <asp:Button ID="btnImportDummy" runat="server" Text="Import 50 Sample Users" OnClick="btnImportDummy_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+            </div>
           </div>
         </div>
 
-        <!-- Users Table -->
+        <!-- Users Table with Search & Filter -->
         <div class="qs-panel overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200">
-            <h3 class="text-sm font-bold text-slate-900">Registered Users</h3>
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-slate-900">User Directory</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <asp:TextBox ID="txtSearch" runat="server" placeholder="Search name, email, phone..." CssClass="qs-input py-1.5 text-xs w-48 sm:w-56"></asp:TextBox>
+              <asp:DropDownList ID="ddlFilter" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilter_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs">
+                <asp:ListItem Value="GenuineAll" Text="Genuine Users"></asp:ListItem>
+                <asp:ListItem Value="GenuineActive" Text="Active Genuine"></asp:ListItem>
+                <asp:ListItem Value="GenuineInactive" Text="Inactive Genuine"></asp:ListItem>
+                <asp:ListItem Value="DemoOnly" Text="Demo Records (IsDemo=1)"></asp:ListItem>
+                <asp:ListItem Value="All" Text="All Records"></asp:ListItem>
+              </asp:DropDownList>
+              <asp:Button ID="btnSearch" runat="server" Text="Filter" OnClick="btnSearch_Click" CssClass="qs-btn qs-btn-indigo py-1.5 px-3 text-xs" />
+            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -74,34 +98,35 @@
                 <asp:TemplateField HeaderText="ID">
                   <ItemStyle CssClass="qs-mono text-slate-500" />
                   <ItemTemplate>
-                    <asp:Label ID="Label1" runat="server" Text='<%# Eval("Id") %>'></asp:Label>
+                    <%# Eval("Id") %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Name">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("Name") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("Name").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Email">
                   <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("Email") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("Email").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Phone">
                   <ItemStyle CssClass="tabular-nums" />
                   <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("Phone") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("Phone").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
-                <asp:TemplateField HeaderText="Password">
-                  <ItemStyle CssClass="qs-mono text-slate-500" />
+                <asp:TemplateField HeaderText="Account Status">
                   <ItemTemplate>
-                    <asp:Label ID="Label5" runat="server" Text='<%# Eval("Password") %>'></asp:Label>
+                    <span class='<%# Eval("AccountStatus").ToString() == "Active" ? "qs-badge badge-crowd-low" : (Eval("AccountStatus").ToString() == "Demo" ? "qs-badge bg-indigo-50 text-indigo-700 border border-indigo-200" : "qs-badge badge-crowd-high") %>'>
+                      <%# HttpUtility.HtmlEncode(Eval("AccountStatus").ToString()) %>
+                    </span>
                   </ItemTemplate>
                 </asp:TemplateField>
 
@@ -111,25 +136,21 @@
                   </ItemTemplate>
                 </asp:TemplateField>
 
-                <asp:TemplateField HeaderText="Edit">
-                  <HeaderStyle CssClass="text-center" />
-                  <ItemStyle CssClass="text-center" />
+                <asp:TemplateField HeaderText="Actions">
+                  <HeaderStyle CssClass="text-right" />
+                  <ItemStyle CssClass="text-right whitespace-nowrap space-x-1" />
                   <ItemTemplate>
-                    <asp:LinkButton ID="LinkButton1" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' CssClass="qs-btn qs-btn-outline py-1 px-2.5 text-xs">Edit</asp:LinkButton>
-                  </ItemTemplate>
-                </asp:TemplateField>
-
-                <asp:TemplateField HeaderText="Delete">
-                  <HeaderStyle CssClass="text-center" />
-                  <ItemStyle CssClass="text-center" />
-                  <ItemTemplate>
-                    <asp:LinkButton ID="LinkButton2" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' OnClientClick="return confirm('Are you sure you want to delete this user?');" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2.5 text-xs">Delete</asp:LinkButton>
+                    <asp:LinkButton ID="lnkToggle" runat="server" CommandName="cmd_toggle" CommandArgument='<%# Eval("Id") %>' Visible='<%# !Convert.ToBoolean(Eval("IsDemo")) %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">
+                      <%# Convert.ToBoolean(Eval("IsActive")) ? "Deactivate" : "Activate" %>
+                    </asp:LinkButton>
+                    <asp:LinkButton ID="LinkButton1" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Visible='<%# !Convert.ToBoolean(Eval("IsDemo")) %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs">Edit</asp:LinkButton>
+                    <asp:LinkButton ID="LinkButton2" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' OnClientClick="return confirm('Delete this user record?');" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2 text-xs">Delete</asp:LinkButton>
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>
               <EmptyDataTemplate>
                 <div class="py-10 text-center text-slate-500 text-xs">
-                  No registered users found yet.
+                  No matching user records found.
                 </div>
               </EmptyDataTemplate>
             </asp:GridView>

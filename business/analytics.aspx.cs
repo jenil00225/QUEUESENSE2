@@ -10,8 +10,13 @@ namespace QueueSense.Business
 {
     public partial class Analytics : Page
     {
+        protected global::System.Web.UI.WebControls.TextBox txtFromDate;
+        protected global::System.Web.UI.WebControls.TextBox txtToDate;
         protected global::System.Web.UI.WebControls.Label lblTotalTokens;
         protected global::System.Web.UI.WebControls.Label lblTokenBreakdown;
+        protected global::System.Web.UI.WebControls.Label lblOnlineWalkin;
+        protected global::System.Web.UI.WebControls.Label lblSkippedCancelled;
+        protected global::System.Web.UI.WebControls.Label lblAvgWait;
         protected global::System.Web.UI.WebControls.Label lblCompletionRate;
         protected global::System.Web.UI.WebControls.Label lblCountersCount;
         protected global::System.Web.UI.WebControls.Label lblAvgRating;
@@ -26,33 +31,26 @@ namespace QueueSense.Business
         protected global::System.Web.UI.WebControls.Label lblFeedbackInsight;
         protected global::System.Web.UI.WebControls.Label lblFeedbackInsightSub;
         protected global::System.Web.UI.WebControls.GridView GridViewServices;
+        protected global::System.Web.UI.WebControls.GridView GridViewCategoryCompare;
 
-        protected string StatusChartJson = "[0, 0, 0, 0]";
+        protected string StatusChartJson = "[0, 0, 0, 0, 0]";
         protected string ServiceLabelsJson = "[]";
         protected string ServiceCountsJson = "[]";
 
         business_bl biz;
-        queue_bl q;
-        counter_bl cnt;
-        crowd_bl crd;
-        review_bl rev;
-        DataSet ds;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            if (Session["unm"] != null)
-            {
-                biz = new business_bl();
-                biz.getcon();
-                ds = biz.selectbyEmail(Session["unm"].ToString());
-                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
-                {
-                    Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-                }
-            }
-
+            biz = new business_bl();
             if (!IsPostBack)
             {
+                txtFromDate.Text = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
+                txtToDate.Text = DateTime.Today.ToString("yyyy-MM-dd");
                 loadAnalytics();
             }
         }
@@ -62,64 +60,93 @@ namespace QueueSense.Business
             loadAnalytics();
         }
 
+        protected void btnApplyRange_Click(object sender, EventArgs e)
+        {
+            loadAnalytics();
+        }
+
+        protected void btnTodayPreset_Click(object sender, EventArgs e)
+        {
+            txtFromDate.Text = DateTime.Today.ToString("yyyy-MM-dd");
+            txtToDate.Text = DateTime.Today.ToString("yyyy-MM-dd");
+            loadAnalytics();
+        }
+
+        protected void btnMonthPreset_Click(object sender, EventArgs e)
+        {
+            txtFromDate.Text = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
+            txtToDate.Text = DateTime.Today.ToString("yyyy-MM-dd");
+            loadAnalytics();
+        }
+
         void loadAnalytics()
         {
-            string bnm = Session["name"] != null ? Session["name"].ToString() : "";
-            string safeBnm = bnm.Replace("'", "''");
-            lblBizTitle.Text = bnm != "" ? bnm : "Business";
+            int bid = app_security.GetSessionId("bid");
+            string bnm = app_security.GetSessionString("name");
+            string cat = app_security.GetSessionString("cat");
 
-            // 1. Queue Metrics & Service Breakdown
-            q = new queue_bl();
-            q.getcon();
-            DataSet dsQ = (bnm != "") ? q.selectbyBusiness(safeBnm) : q.select();
+            DateTime parsedFrom, parsedTo;
+            DateTime? fromDate = DateTime.TryParse(txtFromDate.Text, out parsedFrom) ? (DateTime?)parsedFrom : null;
+            DateTime? toDate = DateTime.TryParse(txtToDate.Text, out parsedTo) ? (DateTime?)parsedTo : null;
 
-            int total = 0, waiting = 0, serving = 0, completed = 0, cancelled = 0;
+            lblBizTitle.Text = Server.HtmlEncode(string.IsNullOrEmpty(bnm) ? "Business" : bnm);
+
+            DataSet bundle = biz.GetAnalyticsBundle(bid, bnm, cat, fromDate, toDate);
+            DataTable dtQ = bundle.Tables["Tokens"];
+
+            int total = 0, waiting = 0, serving = 0, completed = 0, skipped = 0, cancelled = 0;
+            int onlineCount = 0, walkinCount = 0;
+            double waitMinutesSum = 0;
+            int waitSamples = 0;
             Dictionary<string, int[]> svcMap = new Dictionary<string, int[]>(StringComparer.OrdinalIgnoreCase);
 
-            if (dsQ.Tables.Count > 0)
+            if (dtQ != null)
             {
-                DataTable dtQ = dsQ.Tables[0];
                 total = dtQ.Rows.Count;
                 for (int i = 0; i < dtQ.Rows.Count; i++)
                 {
-                    string st = dtQ.Rows[i]["Status"].ToString().Trim();
-                    string srv = dtQ.Rows[i]["ServiceName"].ToString().Trim();
+                    DataRow r = dtQ.Rows[i];
+                    string st = r["Status"].ToString().Trim();
+                    string srv = r["ServiceName"].ToString().Trim();
+                    string qType = r["QueueType"].ToString().Trim();
                     if (srv == "") srv = "General";
 
-                    if (!svcMap.ContainsKey(srv))
-                    {
-                        svcMap[srv] = new int[4]; // [total, waiting, serving, completed]
-                    }
+                    if (qType.Equals("Walk-in", StringComparison.OrdinalIgnoreCase)) walkinCount++;
+                    else onlineCount++;
+
+                    if (!svcMap.ContainsKey(srv)) svcMap[srv] = new int[4];
                     svcMap[srv][0]++;
 
-                    if (st.Equals("Waiting", StringComparison.OrdinalIgnoreCase))
+                    if (st.Equals("Waiting", StringComparison.OrdinalIgnoreCase)) { waiting++; svcMap[srv][1]++; }
+                    else if (st.Equals("Serving", StringComparison.OrdinalIgnoreCase)) { serving++; svcMap[srv][2]++; }
+                    else if (st.Equals("Completed", StringComparison.OrdinalIgnoreCase)) { completed++; svcMap[srv][3]++; }
+                    else if (st.Equals("Skipped", StringComparison.OrdinalIgnoreCase)) { skipped++; }
+                    else if (st.Equals("Cancelled", StringComparison.OrdinalIgnoreCase)) { cancelled++; }
+
+                    if (r["ServingStartedAt"] != DBNull.Value && r["CreatedAt"] != DBNull.Value)
                     {
-                        waiting++;
-                        svcMap[srv][1]++;
-                    }
-                    else if (st.Equals("Serving", StringComparison.OrdinalIgnoreCase))
-                    {
-                        serving++;
-                        svcMap[srv][2]++;
-                    }
-                    else if (st.Equals("Completed", StringComparison.OrdinalIgnoreCase))
-                    {
-                        completed++;
-                        svcMap[srv][3]++;
-                    }
-                    else if (st.Equals("Cancelled", StringComparison.OrdinalIgnoreCase))
-                    {
-                        cancelled++;
+                        DateTime createdAt = Convert.ToDateTime(r["CreatedAt"]);
+                        DateTime startedAt = Convert.ToDateTime(r["ServingStartedAt"]);
+                        double diff = (startedAt - createdAt).TotalMinutes;
+                        if (diff >= 0 && diff <= 1440)
+                        {
+                            waitMinutesSum += diff;
+                            waitSamples++;
+                        }
                     }
                 }
             }
 
             lblTotalTokens.Text = total.ToString();
             lblTokenBreakdown.Text = completed + " Completed • " + waiting + " Waiting • " + serving + " Serving";
+            lblOnlineWalkin.Text = onlineCount + " Online / " + walkinCount + " Walk-in";
+            lblSkippedCancelled.Text = skipped + " / " + cancelled;
+
+            int avgWaitMin = waitSamples > 0 ? (int)Math.Round(waitMinutesSum / waitSamples) : 0;
+            lblAvgWait.Text = avgWaitMin + " min";
             int compRate = total > 0 ? (int)Math.Round((completed * 100.0) / total) : 0;
             lblCompletionRate.Text = compRate + "%";
 
-            // Build Service-wise DataTable + Chart Arrays
             DataTable dtSvc = new DataTable();
             dtSvc.Columns.Add("ServiceName", typeof(string));
             dtSvc.Columns.Add("TotalCount", typeof(int));
@@ -147,10 +174,10 @@ namespace QueueSense.Business
             GridViewServices.DataSource = dtSvc;
             GridViewServices.DataBind();
 
-            lblTopService.Text = topSvcName;
+            lblTopService.Text = Server.HtmlEncode(topSvcName);
             lblTopServiceSub.Text = topSvcCount > 0
                 ? (topSvcCount + " token(s) requested for this service.")
-                : "No queue tokens recorded yet for this business.";
+                : "No queue tokens recorded in this range.";
 
             if (waiting > 5)
             {
@@ -168,29 +195,22 @@ namespace QueueSense.Business
                 lblQueueAdviceSub.Text = "No waiting customers right now.";
             }
 
-            StatusChartJson = "[" + waiting + ", " + serving + ", " + completed + ", " + cancelled + "]";
+            StatusChartJson = "[" + waiting + ", " + serving + ", " + completed + ", " + skipped + ", " + cancelled + "]";
             ServiceLabelsJson = ToJsonStringArray(svcLabels);
             ServiceCountsJson = "[" + string.Join(", ", svcCounts) + "]";
 
-            // 2. Counters Count
-            cnt = new counter_bl();
-            cnt.getcon();
-            DataSet dsCnt = (bnm != "") ? cnt.selectbyBusiness(safeBnm) : cnt.select();
-            int counterCount = dsCnt.Tables.Count > 0 ? dsCnt.Tables[0].Rows.Count : 0;
-            lblCountersCount.Text = counterCount + " Configured Service/Counter(s)";
+            DataTable dtCnt = bundle.Tables["Counters"];
+            lblCountersCount.Text = (dtCnt != null ? dtCnt.Rows.Count : 0) + " Counter(s)";
 
-            // 3. Reviews / Average Rating
-            rev = new review_bl();
-            rev.getcon();
-            DataSet dsRev = (bnm != "") ? rev.selectbyBusiness(safeBnm) : rev.select();
+            DataTable dtRev = bundle.Tables["Reviews"];
             double sumRating = 0;
             int revCount = 0;
-            if (dsRev.Tables.Count > 0)
+            if (dtRev != null)
             {
-                for (int i = 0; i < dsRev.Tables[0].Rows.Count; i++)
+                for (int i = 0; i < dtRev.Rows.Count; i++)
                 {
                     double rVal;
-                    if (double.TryParse(dsRev.Tables[0].Rows[i]["Rating"].ToString(), out rVal))
+                    if (double.TryParse(dtRev.Rows[i]["Rating"].ToString(), out rVal))
                     {
                         sumRating += rVal;
                         revCount++;
@@ -199,29 +219,26 @@ namespace QueueSense.Business
             }
             double avg = revCount > 0 ? Math.Round(sumRating / revCount, 1) : 0.0;
             lblAvgRating.Text = avg.ToString("0.0") + " ★";
-            lblReviewCount.Text = revCount + " Customer Review(s)";
+            lblReviewCount.Text = revCount + " Review(s)";
             lblFeedbackInsight.Text = revCount > 0 ? (avg.ToString("0.0") + " ★ Average") : "No Reviews Yet";
             lblFeedbackInsightSub.Text = revCount > 0
-                ? ("Based on " + revCount + " verified customer review(s).")
-                : "Encourage customers to rate their queue experience.";
+                ? ("Based on " + revCount + " customer review(s).")
+                : "Encourage visitors to rate their queue experience.";
 
-            // 4. Crowd & Occupancy
-            crd = new crowd_bl();
-            crd.getcon();
-            DataSet dsCrd = (bnm != "") ? crd.selectbyBusiness(safeBnm) : crd.select();
-            if (dsCrd.Tables.Count > 0 && dsCrd.Tables[0].Rows.Count > 0)
+            DataTable dtCrd = bundle.Tables["Crowd"];
+            if (dtCrd != null && dtCrd.Rows.Count > 0)
             {
-                string lvl = dsCrd.Tables[0].Rows[0]["CrowdLevel"].ToString();
-                string occ = dsCrd.Tables[0].Rows[0]["CurrentOccupancy"].ToString();
-                string cap = dsCrd.Tables[0].Rows[0]["MaxCapacity"].ToString();
-                lblCrowdLevel.Text = lvl;
-                lblOccupancy.Text = occ + " / " + cap + " Occupancy";
+                lblCrowdLevel.Text = Server.HtmlEncode(dtCrd.Rows[0]["CrowdLevel"].ToString());
+                lblOccupancy.Text = Server.HtmlEncode(dtCrd.Rows[0]["CurrentOccupancy"] + " / " + dtCrd.Rows[0]["MaxCapacity"]);
             }
             else
             {
                 lblCrowdLevel.Text = "Normal";
-                lblOccupancy.Text = "No crowd log updated yet";
+                lblOccupancy.Text = "0 / 0";
             }
+
+            GridViewCategoryCompare.DataSource = bundle.Tables["CategoryCompare"];
+            GridViewCategoryCompare.DataBind();
         }
 
         string ToJsonStringArray(List<string> items)

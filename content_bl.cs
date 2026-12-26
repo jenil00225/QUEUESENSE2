@@ -1,32 +1,31 @@
 using System;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.Configuration;
 
 namespace QueueSense
 {
     public class content_bl
     {
-        SqlConnection con;
-        SqlCommand cmd;
-        SqlDataAdapter da;
-        DataSet ds;
-
-        string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
+        private readonly string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
 
         public SqlConnection getcon()
         {
-            con = new SqlConnection(s);
+            SqlConnection con = new SqlConnection(s);
             con.Open();
             return con;
         }
 
         public DataSet selectAbout()
         {
-            da = new SqlDataAdapter("select TOP 1 * from AboutPage order by Id asc", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.AboutPage ORDER BY Id ASC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public void updateAbout(
@@ -36,118 +35,150 @@ namespace QueueSense
             string p3Title, string p3Desc,
             string projTitle, string projGuide, string dept, string tech)
         {
-            string b = (badge ?? "").Replace("'", "''");
-            string t = (title ?? "").Replace("'", "''");
-            string d = (desc ?? "").Replace("'", "''");
-            string p1t = (p1Title ?? "").Replace("'", "''");
-            string p1d = (p1Desc ?? "").Replace("'", "''");
-            string p2t = (p2Title ?? "").Replace("'", "''");
-            string p2d = (p2Desc ?? "").Replace("'", "''");
-            string p3t = (p3Title ?? "").Replace("'", "''");
-            string p3d = (p3Desc ?? "").Replace("'", "''");
-            string pt = (projTitle ?? "").Replace("'", "''");
-            string pg = (projGuide ?? "").Replace("'", "''");
-            string dp = (dept ?? "").Replace("'", "''");
-            string tc = (tech ?? "").Replace("'", "''");
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                int existingId = 0;
+                using (SqlCommand chk = new SqlCommand("SELECT TOP 1 Id FROM dbo.AboutPage ORDER BY Id ASC", con))
+                {
+                    object res = chk.ExecuteScalar();
+                    if (res != null && res != DBNull.Value) existingId = Convert.ToInt32(res);
+                }
 
-            DataSet existing = selectAbout();
-            if (existing.Tables.Count > 0 && existing.Tables[0].Rows.Count > 0)
-            {
-                int id = Convert.ToInt32(existing.Tables[0].Rows[0]["Id"]);
-                cmd = new SqlCommand(
-                    "UPDATE AboutPage SET BadgeText=N'" + b + "', Title=N'" + t + "', Description=N'" + d +
-                    "', Pillar1Title=N'" + p1t + "', Pillar1Desc=N'" + p1d +
-                    "', Pillar2Title=N'" + p2t + "', Pillar2Desc=N'" + p2d +
-                    "', Pillar3Title=N'" + p3t + "', Pillar3Desc=N'" + p3d +
-                    "', ProjectTitle=N'" + pt + "', ProjectGuide=N'" + pg +
-                    "', Department=N'" + dp + "', TechStack=N'" + tc + "' WHERE Id='" + id + "'", con);
+                string sql = existingId > 0
+                    ? "UPDATE dbo.AboutPage SET BadgeText=@b, Title=@t, Description=@d, Pillar1Title=@p1t, Pillar1Desc=@p1d, Pillar2Title=@p2t, Pillar2Desc=@p2d, Pillar3Title=@p3t, Pillar3Desc=@p3d, ProjectTitle=@pt, ProjectGuide=@pg, Department=@dp, TechStack=@tc WHERE Id=@id"
+                    : "INSERT INTO dbo.AboutPage(BadgeText, Title, Description, Pillar1Title, Pillar1Desc, Pillar2Title, Pillar2Desc, Pillar3Title, Pillar3Desc, ProjectTitle, ProjectGuide, Department, TechStack) VALUES(@b,@t,@d,@p1t,@p1d,@p2t,@p2d,@p3t,@p3d,@pt,@pg,@dp,@tc)";
+
+                using (SqlCommand cmd = new SqlCommand(sql, con))
+                {
+                    if (existingId > 0) cmd.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
+                    cmd.Parameters.AddWithValue("@b", (badge ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@t", (title ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@d", (desc ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p1t", (p1Title ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p1d", (p1Desc ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p2t", (p2Title ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p2d", (p2Desc ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p3t", (p3Title ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@p3d", (p3Desc ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@pt", (projTitle ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@pg", (projGuide ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@dp", (dept ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@tc", (tech ?? string.Empty).Trim());
+                    cmd.ExecuteNonQuery();
+                }
             }
-            else
-            {
-                cmd = new SqlCommand(
-                    "INSERT INTO AboutPage(BadgeText, Title, Description, Pillar1Title, Pillar1Desc, Pillar2Title, Pillar2Desc, Pillar3Title, Pillar3Desc, ProjectTitle, ProjectGuide, Department, TechStack) " +
-                    "VALUES(N'" + b + "', N'" + t + "', N'" + d + "', N'" + p1t + "', N'" + p1d + "', N'" + p2t + "', N'" + p2d + "', N'" + p3t + "', N'" + p3d + "', N'" + pt + "', N'" + pg + "', N'" + dp + "', N'" + tc + "')", con);
-            }
-            cmd.ExecuteNonQuery();
         }
 
         public DataSet selectHowHeader()
         {
-            da = new SqlDataAdapter("select TOP 1 * from HowItWorksPage order by Id asc", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.HowItWorksPage ORDER BY Id ASC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public void updateHowHeader(string badge, string title, string desc, string ctaTitle, string ctaDesc)
         {
-            string b = (badge ?? "").Replace("'", "''");
-            string t = (title ?? "").Replace("'", "''");
-            string d = (desc ?? "").Replace("'", "''");
-            string ct = (ctaTitle ?? "").Replace("'", "''");
-            string cd = (ctaDesc ?? "").Replace("'", "''");
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                int existingId = 0;
+                using (SqlCommand chk = new SqlCommand("SELECT TOP 1 Id FROM dbo.HowItWorksPage ORDER BY Id ASC", con))
+                {
+                    object res = chk.ExecuteScalar();
+                    if (res != null && res != DBNull.Value) existingId = Convert.ToInt32(res);
+                }
 
-            DataSet existing = selectHowHeader();
-            if (existing.Tables.Count > 0 && existing.Tables[0].Rows.Count > 0)
-            {
-                int id = Convert.ToInt32(existing.Tables[0].Rows[0]["Id"]);
-                cmd = new SqlCommand(
-                    "UPDATE HowItWorksPage SET BadgeText=N'" + b + "', Title=N'" + t + "', Description=N'" + d +
-                    "', CtaTitle=N'" + ct + "', CtaDescription=N'" + cd + "' WHERE Id='" + id + "'", con);
+                string sql = existingId > 0
+                    ? "UPDATE dbo.HowItWorksPage SET BadgeText=@b, Title=@t, Description=@d, CtaTitle=@ct, CtaDescription=@cd WHERE Id=@id"
+                    : "INSERT INTO dbo.HowItWorksPage(BadgeText, Title, Description, CtaTitle, CtaDescription) VALUES(@b,@t,@d,@ct,@cd)";
+
+                using (SqlCommand cmd = new SqlCommand(sql, con))
+                {
+                    if (existingId > 0) cmd.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
+                    cmd.Parameters.AddWithValue("@b", (badge ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@t", (title ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@d", (desc ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@ct", (ctaTitle ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@cd", (ctaDesc ?? string.Empty).Trim());
+                    cmd.ExecuteNonQuery();
+                }
             }
-            else
-            {
-                cmd = new SqlCommand(
-                    "INSERT INTO HowItWorksPage(BadgeText, Title, Description, CtaTitle, CtaDescription) " +
-                    "VALUES(N'" + b + "', N'" + t + "', N'" + d + "', N'" + ct + "', N'" + cd + "')", con);
-            }
-            cmd.ExecuteNonQuery();
         }
 
         public DataSet selectHowSteps()
         {
-            da = new SqlDataAdapter("select * from HowItWorksSteps order by StepNumber asc, Id asc", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT * FROM dbo.HowItWorksSteps ORDER BY StepNumber ASC, Id ASC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public DataSet selectHowStepById(int id)
         {
-            da = new SqlDataAdapter("select * from HowItWorksSteps where Id='" + id + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT * FROM dbo.HowItWorksSteps WHERE Id=@id", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
-        public void insertHowStep(int stepNo, string tagText, string title, string desc, string color)
+        public void insertHowStep(int stepNo, string tag, string title, string desc, string color)
         {
-            string tg = (tagText ?? "").Replace("'", "''");
-            string t = (title ?? "").Replace("'", "''");
-            string d = (desc ?? "").Replace("'", "''");
-            string c = (color ?? "blue").Replace("'", "''");
-            cmd = new SqlCommand(
-                "INSERT INTO HowItWorksSteps(StepNumber, TagText, StepTitle, StepDescription, BadgeColor) VALUES('" +
-                stepNo + "', N'" + tg + "', N'" + t + "', N'" + d + "', '" + c + "')", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO dbo.HowItWorksSteps(StepNumber, TagText, StepTitle, StepDescription, BadgeColor) " +
+                "VALUES(@sn, @tg, @st, @sd, @cl)", con))
+            {
+                cmd.Parameters.Add("@sn", SqlDbType.Int).Value = stepNo;
+                cmd.Parameters.AddWithValue("@tg", (tag ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@st", (title ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@sd", (desc ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cl", string.IsNullOrWhiteSpace(color) ? "blue" : color.Trim());
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
-        public void updateHowStep(int id, int stepNo, string tagText, string title, string desc, string color)
+        public void updateHowStep(int id, int stepNo, string tag, string title, string desc, string color)
         {
-            string tg = (tagText ?? "").Replace("'", "''");
-            string t = (title ?? "").Replace("'", "''");
-            string d = (desc ?? "").Replace("'", "''");
-            string c = (color ?? "blue").Replace("'", "''");
-            cmd = new SqlCommand(
-                "UPDATE HowItWorksSteps SET StepNumber='" + stepNo + "', TagText=N'" + tg + "', StepTitle=N'" + t +
-                "', StepDescription=N'" + d + "', BadgeColor='" + c + "' WHERE Id='" + id + "'", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE dbo.HowItWorksSteps SET StepNumber=@sn, TagText=@tg, StepTitle=@st, StepDescription=@sd, BadgeColor=@cl WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                cmd.Parameters.Add("@sn", SqlDbType.Int).Value = stepNo;
+                cmd.Parameters.AddWithValue("@tg", (tag ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@st", (title ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@sd", (desc ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cl", string.IsNullOrWhiteSpace(color) ? "blue" : color.Trim());
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
         public void deleteHowStep(int id)
         {
-            cmd = new SqlCommand("DELETE FROM HowItWorksSteps WHERE Id='" + id + "'", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("DELETE FROM dbo.HowItWorksSteps WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
     }
 }

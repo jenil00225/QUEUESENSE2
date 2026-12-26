@@ -15,7 +15,7 @@ namespace QueueSense
     {
         /// <summary>
         /// Writes the XML schema from SQL Server and exports the matching Crystal Report as PDF.
-        /// Returns false with an informational message if the .rpt template has not been created yet.
+        /// Safely disposes both the ReportDocument and SQL connection.
         /// </summary>
         public static bool ExportPdf(
             HttpServerUtility server,
@@ -35,9 +35,20 @@ namespace QueueSense
                 return false;
             }
 
-            SqlDataAdapter da = new SqlDataAdapter(query, con);
             DataSet ds = new DataSet();
-            da.Fill(ds);
+            try
+            {
+                using (SqlCommand cmd = new SqlCommand(query, con))
+                using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+                {
+                    da.Fill(ds);
+                }
+            }
+            finally
+            {
+                if (con.State != ConnectionState.Closed) con.Close();
+                con.Dispose();
+            }
 
             string schemaPath = server.MapPath(xmlVirtualPath);
             ds.WriteXmlSchema(schemaPath);

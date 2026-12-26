@@ -9,12 +9,19 @@ namespace QueueSense.Business
     public partial class QueueManagement
     {
         protected global::System.Web.UI.HtmlControls.HtmlForm form1;
+        protected global::System.Web.UI.WebControls.Label lblMsg;
+        protected global::System.Web.UI.WebControls.Label lblQueueState;
+        protected global::System.Web.UI.WebControls.Button btnTogglePause;
+        protected global::System.Web.UI.WebControls.Button btnCallNext;
         protected global::System.Web.UI.WebControls.TextBox txttkn;
         protected global::System.Web.UI.WebControls.TextBox txtcnm;
         protected global::System.Web.UI.WebControls.TextBox txtbnm;
-        protected global::System.Web.UI.WebControls.TextBox txtsrv;
+        protected global::System.Web.UI.WebControls.DropDownList ddlService;
         protected global::System.Web.UI.WebControls.DropDownList drpst;
         protected global::System.Web.UI.WebControls.Button Button1;
+        protected global::System.Web.UI.WebControls.Button btnCancelEdit;
+        protected global::System.Web.UI.WebControls.DropDownList ddlFilterType;
+        protected global::System.Web.UI.WebControls.DropDownList ddlFilterStatus;
         protected global::System.Web.UI.WebControls.GridView GridView1;
     }
 }

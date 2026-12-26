@@ -14,13 +14,13 @@
 <body class="bg-slate-50 text-slate-900 min-h-screen flex">
 
   <form id="form1" runat="server" class="flex-1 flex min-h-screen w-full">
-    <div id="bizSidebarContainer" class="shrink-0" data-user="<%= Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "") %>"></div>
+    <div id="bizSidebarContainer" class="shrink-0" data-user="<%= HttpUtility.HtmlAttributeEncode(Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "")) %>"></div>
 
     <div class="flex-1 flex flex-col min-h-screen overflow-y-auto min-w-0">
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Services &amp; Counters</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Configure service desks, assigned staff, and average service duration</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Assign service categories, durations, staff, and counter availability</p>
         </div>
       </header>
 
@@ -33,7 +33,7 @@
             <p class="text-xs text-slate-500 mt-0.5">Active counters for <strong class="text-slate-800"><%= HttpUtility.HtmlEncode(Session["name"] != null ? Session["name"].ToString() : "Business") %></strong> appear in visitor booking and wait-time estimates.</p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="qs-label">Counter Name</label>
               <asp:TextBox ID="txtcnm" runat="server" placeholder="e.g. Counter 1" CssClass="qs-input"></asp:TextBox>
@@ -41,6 +41,10 @@
             <div>
               <label class="qs-label">Service Name</label>
               <asp:TextBox ID="txtsrv" runat="server" placeholder="e.g. General Consultation" CssClass="qs-input"></asp:TextBox>
+            </div>
+            <div>
+              <label class="qs-label">Service Category</label>
+              <asp:DropDownList ID="ddlCategory" runat="server" CssClass="qs-select"></asp:DropDownList>
             </div>
           </div>
 
@@ -50,27 +54,32 @@
               <asp:TextBox ID="txtstf" runat="server" placeholder="e.g. Dr. Patel" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
-              <label class="qs-label">Avg Service Time (mins)</label>
-              <asp:TextBox ID="txttm" runat="server" placeholder="e.g. 15 min" CssClass="qs-input"></asp:TextBox>
+              <label class="qs-label">Duration (minutes)</label>
+              <asp:TextBox ID="txttm" runat="server" placeholder="e.g. 15" CssClass="qs-input tabular-nums"></asp:TextBox>
             </div>
             <div>
-              <label class="qs-label">Status</label>
+              <label class="qs-label">Availability</label>
               <asp:DropDownList ID="drpst" runat="server" CssClass="qs-select">
                 <asp:ListItem Value="Active">Active</asp:ListItem>
-                <asp:ListItem Value="Paused">Paused</asp:ListItem>
+                <asp:ListItem Value="Inactive">Inactive</asp:ListItem>
               </asp:DropDownList>
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
+            <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold"></asp:Label>
             <asp:Button ID="Button1" runat="server" Text="Save Counter" OnClick="Button1_Click" CssClass="qs-btn qs-btn-secondary text-xs px-5 py-2.5" />
           </div>
         </div>
 
         <!-- Counters Table -->
         <div class="qs-panel overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 class="text-sm font-bold text-slate-900">Configured Service Counters</h3>
+            <div class="flex items-center gap-2">
+              <label class="text-xs text-slate-500 font-medium">Category:</label>
+              <asp:DropDownList ID="ddlFilterCat" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilterCat_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs"></asp:DropDownList>
+            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -83,53 +92,54 @@
                   </ItemTemplate>
                 </asp:TemplateField>
 
-                <asp:TemplateField HeaderText="Business">
-                  <ItemStyle CssClass="font-semibold text-slate-900" />
+                <asp:TemplateField HeaderText="Category">
+                  <ItemStyle CssClass="text-slate-600 text-xs" />
                   <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("BusinessName") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("CategoryName") != DBNull.Value && Eval("CategoryName").ToString() != "" ? Eval("CategoryName").ToString() : "General") %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Counter">
                   <ItemStyle CssClass="text-teal-700 font-semibold" />
                   <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("CounterName") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("CounterName").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Service">
                   <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("ServiceName") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("ServiceName").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Staff">
                   <ItemTemplate>
-                    <asp:Label ID="Label5" runat="server" Text='<%# Eval("StaffName") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("StaffName").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
-                <asp:TemplateField HeaderText="Avg Time">
+                <asp:TemplateField HeaderText="Duration">
                   <ItemStyle CssClass="tabular-nums text-slate-600" />
                   <ItemTemplate>
-                    <asp:Label ID="Label6" runat="server" Text='<%# Eval("AvgTime") %>'></asp:Label>
+                    <%# HttpUtility.HtmlEncode(Eval("AvgTime").ToString()) %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
                     <span class='<%# Eval("Status").ToString() == "Active" ? "qs-badge badge-crowd-low" : "qs-badge badge-crowd-moderate" %>'>
-                      <%# Eval("Status") %>
+                      <%# HttpUtility.HtmlEncode(Eval("Status").ToString()) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Actions">
                   <HeaderStyle CssClass="text-right" />
-                  <ItemStyle CssClass="text-right whitespace-nowrap space-x-1.5" />
+                  <ItemStyle CssClass="text-right whitespace-nowrap space-x-1" />
                   <ItemTemplate>
-                    <asp:Button ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Text="Edit" CssClass="qs-btn qs-btn-outline py-1 px-2.5 text-xs" />
-                    <asp:Button ID="btnDelete" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' Text="Delete" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2.5 text-xs" OnClientClick="return confirm('Delete this counter?');" />
+                    <asp:Button ID="btnToggle" runat="server" CommandName="cmd_toggle" CommandArgument='<%# Eval("Id") %>' Text='<%# Eval("Status").ToString() == "Active" ? "Deactivate" : "Activate" %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs" />
+                    <asp:Button ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Text="Edit" CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs" />
+                    <asp:Button ID="btnDelete" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' Text="Delete" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2 text-xs" OnClientClick="return confirm('Delete this counter?');" />
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>

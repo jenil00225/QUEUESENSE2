@@ -30,6 +30,7 @@
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
         <asp:Label ID="lblReportMsg" runat="server" Visible="false" CssClass="block px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"></asp:Label>
+        <asp:Label ID="lblMsg" runat="server" Visible="false" CssClass="block p-3 rounded-lg text-xs font-medium border"></asp:Label>
 
         <!-- Manage Complaint Form -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
@@ -41,32 +42,41 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="qs-label">Venue / Business</label>
-              <asp:TextBox ID="txtvn" runat="server" placeholder="Business name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtvn" runat="server" MaxLength="150" placeholder="Business name" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Complainant</label>
-              <asp:TextBox ID="txtcmp" runat="server" placeholder="Visitor name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtcmp" runat="server" MaxLength="100" placeholder="Visitor name" CssClass="qs-input"></asp:TextBox>
             </div>
           </div>
 
           <div>
             <label class="qs-label">Issue Description</label>
-            <asp:TextBox ID="txtiss" runat="server" placeholder="Describe the reported queue issue" CssClass="qs-input"></asp:TextBox>
+            <asp:TextBox ID="txtiss" runat="server" MaxLength="500" placeholder="Describe the reported queue issue" CssClass="qs-input"></asp:TextBox>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label class="qs-label">Priority</label>
-              <asp:TextBox ID="txtpri" runat="server" placeholder="High / Medium / Low" CssClass="qs-input"></asp:TextBox>
+              <asp:DropDownList ID="ddlPriority" runat="server" CssClass="qs-select">
+                <asp:ListItem Value="High">High</asp:ListItem>
+                <asp:ListItem Value="Medium" Selected="True">Medium</asp:ListItem>
+                <asp:ListItem Value="Low">Low</asp:ListItem>
+              </asp:DropDownList>
             </div>
             <div>
               <label class="qs-label">Status</label>
-              <asp:TextBox ID="txtst" runat="server" placeholder="Pending / Under Review / Resolved" CssClass="qs-input"></asp:TextBox>
+              <asp:DropDownList ID="ddlStatus" runat="server" CssClass="qs-select">
+                <asp:ListItem Value="Pending">Pending</asp:ListItem>
+                <asp:ListItem Value="Under Review">Under Review</asp:ListItem>
+                <asp:ListItem Value="Resolved">Resolved</asp:ListItem>
+              </asp:DropDownList>
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center gap-2">
             <asp:Button ID="Button1" runat="server" Text="Save Ticket" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+            <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
           </div>
         </div>
 
@@ -89,27 +99,27 @@
                 <asp:TemplateField HeaderText="Venue">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("Venue") %>'></asp:Label>
+                    <asp:Label ID="Label2" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Venue")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Complainant">
                   <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("Complainant") %>'></asp:Label>
+                    <asp:Label ID="Label3" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Complainant")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Issue">
                   <ItemStyle CssClass="max-w-xs" />
                   <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("Issue") %>'></asp:Label>
+                    <asp:Label ID="Label4" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Issue")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Priority">
                   <ItemTemplate>
                     <span class='<%# Eval("Priority").ToString() == "High" ? "qs-badge badge-crowd-high" : "qs-badge badge-crowd-moderate" %>'>
-                      <%# Eval("Priority") %>
+                      <%# QueueSense.app_security.SafeText(Eval("Priority")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -117,7 +127,7 @@
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
                     <span class='<%# Eval("Status").ToString() == "Resolved" ? "qs-badge badge-crowd-low" : "qs-badge bg-blue-50 text-blue-700 border border-blue-200" %>'>
-                      <%# Eval("Status") %>
+                      <%# QueueSense.app_security.SafeText(Eval("Status")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -154,35 +164,35 @@
                 <asp:TemplateField HeaderText="Business">
                   <ItemStyle CssClass="font-semibold text-teal-700" />
                   <ItemTemplate>
-                    <asp:Label ID="lblRevBiz" runat="server" Text='<%# Eval("BusinessName") %>'></asp:Label>
+                    <asp:Label ID="lblRevBiz" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("BusinessName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="User">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="lblRevUsr" runat="server" Text='<%# Eval("UserName") %>'></asp:Label>
+                    <asp:Label ID="lblRevUsr" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("UserName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Rating">
                   <ItemStyle CssClass="font-semibold text-amber-600 tabular-nums" />
                   <ItemTemplate>
-                    <asp:Label ID="lblRevRt" runat="server" Text='<%# Eval("Rating") %>'></asp:Label> ★
+                    <asp:Label ID="lblRevRt" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Rating")) %>'></asp:Label> ★
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Comment">
                   <ItemStyle CssClass="max-w-xs" />
                   <ItemTemplate>
-                    <asp:Label ID="lblRevCmt" runat="server" Text='<%# Eval("Comment") %>'></asp:Label>
+                    <asp:Label ID="lblRevCmt" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Comment")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Reply">
                   <ItemTemplate>
                     <span class="qs-badge bg-slate-100 text-slate-700 border border-slate-200">
-                      <%# Eval("Reply") %>
+                      <%# QueueSense.app_security.SafeText(Eval("Reply")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>

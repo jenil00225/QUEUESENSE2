@@ -1,19 +1,17 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using System.Data;
-using System.Data.SqlClient;
+using System.Web.UI.WebControls;
 
 namespace QueueSense.Business
 {
     public partial class Reviews : System.Web.UI.Page
     {
-        review_bl emp;
-        DataSet ds;
+        business_bl emp;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -26,8 +24,7 @@ namespace QueueSense.Business
 
         void startcon()
         {
-            emp = new review_bl();
-            emp.getcon();
+            emp = new business_bl();
         }
 
         void clear()
@@ -43,26 +40,31 @@ namespace QueueSense.Business
         void fillGrid()
         {
             startcon();
-            if (Session["name"] != null && Session["name"].ToString() != "")
-            {
-                GridView1.DataSource = emp.selectbyBusiness(Session["name"].ToString());
-            }
-            else
-            {
-                GridView1.DataSource = emp.select();
-            }
+            int bid = app_security.GetSessionId("bid");
+            string bnm = app_security.GetSessionString("name");
+            GridView1.DataSource = emp.GetReviewsByBusiness(bid, bnm);
             GridView1.DataBind();
         }
 
         void fillText()
         {
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
-            txtbnm.Text = ds.Tables[0].Rows[0]["BusinessName"].ToString();
-            txtunm.Text = ds.Tables[0].Rows[0]["UserName"].ToString();
-            txtrt.Text = ds.Tables[0].Rows[0]["Rating"].ToString();
-            txtcmt.Text = ds.Tables[0].Rows[0]["Comment"].ToString();
-            string rpl = ds.Tables[0].Rows[0]["Reply"].ToString();
+            int bid = app_security.GetSessionId("bid");
+            string bnm = app_security.GetSessionString("name");
+            int revId = Convert.ToInt32(ViewState["id"]);
+            DataRow row = emp.GetReviewByIdOwned(revId, bid, bnm);
+            if (row == null)
+            {
+                lblMsg.Text = "Unauthorized review selection.";
+                clear();
+                return;
+            }
+
+            txtbnm.Text = row["BusinessName"].ToString();
+            txtunm.Text = row["UserName"].ToString();
+            txtrt.Text = row["Rating"].ToString();
+            txtcmt.Text = row["Comment"].ToString();
+            string rpl = row["Reply"].ToString();
             if (drprpl.Items.FindByValue(rpl) != null)
             {
                 drprpl.SelectedValue = rpl;
@@ -71,18 +73,22 @@ namespace QueueSense.Business
 
         protected void GridView1_RowCommand(object sender, GridViewCommandEventArgs e)
         {
+            int bid = app_security.GetSessionId("bid");
+            string bnm = app_security.GetSessionString("name");
+            int id = Convert.ToInt32(e.CommandArgument);
+
             if (e.CommandName == "cmd_edt")
             {
-                int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = e.CommandArgument;
-                fillText();
-                lblMsg.Text = "";
-            }
-            else
-            {
-                int id = Convert.ToInt32(e.CommandArgument);
                 ViewState["id"] = id;
-                emp.delete(Convert.ToInt16(ViewState["id"]));
+                lblMsg.Text = "";
+                fillText();
+            }
+            else if (e.CommandName == "cmd_dlt")
+            {
+                if (!emp.DeleteReviewOwned(id, bid, bnm))
+                {
+                    lblMsg.Text = "Unauthorized review action.";
+                }
                 clear();
                 fillGrid();
             }
@@ -92,15 +98,18 @@ namespace QueueSense.Business
         {
             if (ViewState["id"] != null)
             {
-                emp.update(
-                    Convert.ToInt32(ViewState["id"]),
-                    txtbnm.Text,
-                    txtunm.Text,
-                    txtrt.Text,
-                    txtcmt.Text,
-                    drprpl.SelectedValue
-                );
-                lblMsg.Text = "Reply updated as '" + drprpl.SelectedValue + "'!";
+                int bid = app_security.GetSessionId("bid");
+                string bnm = app_security.GetSessionString("name");
+                int revId = Convert.ToInt32(ViewState["id"]);
+
+                if (emp.ReplyToReviewOwned(revId, bid, bnm, drprpl.SelectedValue))
+                {
+                    lblMsg.Text = "Reply updated as '" + Server.HtmlEncode(drprpl.SelectedValue) + "'!";
+                }
+                else
+                {
+                    lblMsg.Text = "Unauthorized review update rejected.";
+                }
                 clear();
                 fillGrid();
             }

@@ -1,12 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Web;
-using System.Web.UI;
-using System.Web.UI.WebControls;
 using System.Data;
-using System.Data.SqlClient;
+using System.Web.UI.WebControls;
 
 namespace QueueSense.User
 {
@@ -16,20 +10,19 @@ namespace QueueSense.User
         business_bl biz;
         DataSet ds;
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             startcon();
             if (!IsPostBack)
             {
                 fillBusiness();
-                if (Session["name"] != null)
-                {
-                    txtcmp.Text = Session["name"].ToString();
-                }
-                else if (Session["unm"] != null)
-                {
-                    txtcmp.Text = Session["unm"].ToString();
-                }
+                txtcmp.Text = app_security.GetSessionString("name");
+                txtcmp.ReadOnly = true;
                 fillGrid();
             }
         }
@@ -37,127 +30,126 @@ namespace QueueSense.User
         void startcon()
         {
             emp = new complaint_bl();
-            emp.getcon();
-
             biz = new business_bl();
-            biz.getcon();
         }
 
         void fillBusiness()
         {
             ds = biz.selectActiveExplore();
-            if (ds.Tables[0].Rows.Count == 0)
-            {
-                ds = biz.select();
-            }
-            if (ds.Tables[0].Rows.Count > 0)
+            drpbiz.Items.Clear();
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 drpbiz.DataSource = ds;
                 drpbiz.DataTextField = "BusinessName";
                 drpbiz.DataValueField = "BusinessName";
                 drpbiz.DataBind();
             }
-            else
-            {
-                drpbiz.Items.Clear();
-            }
         }
 
         void clear()
         {
-            if (drpbiz.Items.Count > 0)
-            {
-                drpbiz.SelectedIndex = 0;
-            }
-            txtcmp.Text = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
+            if (drpbiz.Items.Count > 0) drpbiz.SelectedIndex = 0;
+            txtcmp.Text = app_security.GetSessionString("name");
             txtiss.Text = "";
             drppri.SelectedIndex = 0;
+            ViewState["id"] = null;
         }
 
         void fillGrid()
         {
             startcon();
-            string uName = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
-            if (uName != "")
-            {
-                GridView1.DataSource = emp.selectbyUser(uName);
-            }
-            else
-            {
-                GridView1.DataSource = emp.select();
-            }
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
+            GridView1.DataSource = emp.selectbyUserOwned(uid, uName);
             GridView1.DataBind();
         }
 
         void fillText()
         {
             startcon();
-            ds = emp.selectbyId(Convert.ToInt32(ViewState["id"]));
-            string vn = ds.Tables[0].Rows[0]["Venue"].ToString();
-            if (drpbiz.Items.FindByValue(vn) != null)
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
+            DataRow row = emp.selectByIdOwned(Convert.ToInt32(ViewState["id"]), uid, uName);
+            if (row == null)
             {
-                drpbiz.SelectedValue = vn;
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                lblMsg.Text = "Unauthorized complaint access blocked.";
+                clear();
+                return;
             }
-            txtcmp.Text = ds.Tables[0].Rows[0]["Complainant"].ToString();
-            txtiss.Text = ds.Tables[0].Rows[0]["Issue"].ToString();
-            drppri.SelectedValue = ds.Tables[0].Rows[0]["Priority"].ToString();
+
+            string vn = row["Venue"].ToString();
+            if (drpbiz.Items.FindByValue(vn) != null) drpbiz.SelectedValue = vn;
+            txtcmp.Text = uName;
+            txtiss.Text = row["Issue"].ToString();
+            if (drppri.Items.FindByValue(row["Priority"].ToString()) != null) drppri.SelectedValue = row["Priority"].ToString();
         }
 
         protected void GridView1_RowCommand(object sender, GridViewCommandEventArgs e)
         {
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
+            int id = Convert.ToInt32(e.CommandArgument);
+
             if (e.CommandName == "cmd_edt")
             {
-                int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = e.CommandArgument;
+                ViewState["id"] = id;
                 Button1.Text = "Update Complaint";
                 fillText();
             }
-            else
+            else if (e.CommandName == "cmd_dlt")
             {
-                int id = Convert.ToInt32(e.CommandArgument);
-                ViewState["id"] = id;
-                emp.delete(Convert.ToInt16(ViewState["id"]));
+                if (!emp.deleteOwned(id, uid, uName))
+                {
+                    lblMsg.ForeColor = System.Drawing.Color.Red;
+                    lblMsg.Text = "Unauthorized delete rejected.";
+                }
+                clear();
                 fillGrid();
             }
         }
 
         protected void Button1_Click(object sender, EventArgs e)
         {
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
+            string issueText = (txtiss.Text ?? "").Trim();
+
+            if (string.IsNullOrWhiteSpace(issueText))
+            {
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                lblMsg.Text = "Please describe the issue before submitting.";
+                return;
+            }
+
             if (Button1.Text == "Submit Complaint")
             {
-                emp = new complaint_bl();
-                emp.getcon();
-                emp.insert(
-                    drpbiz.SelectedValue,
-                    txtcmp.Text,
-                    txtiss.Text,
-                    drppri.SelectedValue,
-                    "Pending"
-                );
+                emp.insert(drpbiz.SelectedValue, uName, issueText, drppri.SelectedValue, "Pending", uid > 0 ? (int?)uid : null);
 
                 notification_bl notif = new notification_bl();
-                notif.getcon();
-                notif.insert("business", drpbiz.SelectedValue, "New Complaint Filed", txtcmp.Text + " raised a " + drppri.SelectedValue + " priority complaint.", "warning");
-                notif.insert("admin", "Superadmin", "New User Complaint", txtcmp.Text + " filed a complaint against " + drpbiz.SelectedValue + ".", "warning");
+                notif.insert("business", drpbiz.SelectedValue, "New Complaint Filed", uName + " raised a " + drppri.SelectedValue + " priority complaint.", "warning");
+                notif.insert("admin", "Superadmin", "New User Complaint", uName + " filed a complaint against " + drpbiz.SelectedValue + ".", "warning");
 
+                lblMsg.ForeColor = System.Drawing.Color.Green;
                 lblMsg.Text = "Complaint submitted successfully! Admin will review it shortly.";
                 clear();
                 fillGrid();
             }
-            else
+            else if (ViewState["id"] != null)
             {
-                emp.update(
-                    Convert.ToInt32(ViewState["id"]),
-                    drpbiz.SelectedValue,
-                    txtcmp.Text,
-                    txtiss.Text,
-                    drppri.SelectedValue,
-                    "Pending"
-                );
-                lblMsg.Text = "Complaint updated successfully!";
-                clear();
+                if (emp.updateOwned(Convert.ToInt32(ViewState["id"]), uid, uName, drpbiz.SelectedValue, issueText, drppri.SelectedValue))
+                {
+                    lblMsg.ForeColor = System.Drawing.Color.Green;
+                    lblMsg.Text = "Complaint updated successfully!";
+                    Button1.Text = "Submit Complaint";
+                    clear();
+                }
+                else
+                {
+                    lblMsg.ForeColor = System.Drawing.Color.Red;
+                    lblMsg.Text = "Unauthorized update rejected.";
+                }
                 fillGrid();
-                Button1.Text = "Submit Complaint";
             }
         }
     }

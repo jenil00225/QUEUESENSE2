@@ -86,8 +86,8 @@
                 <asp:TextBox ID="txtclose" runat="server" placeholder="08:00 PM" CssClass="qs-input"></asp:TextBox>
               </div>
               <div>
-                <label class="qs-label">Password</label>
-                <asp:TextBox ID="txtpass" runat="server" placeholder="Password" CssClass="qs-input"></asp:TextBox>
+                <label class="qs-label">New Password (optional)</label>
+                <asp:TextBox ID="txtpass" runat="server" TextMode="Password" placeholder="Leave blank to keep current" CssClass="qs-input"></asp:TextBox>
               </div>
             </div>
 

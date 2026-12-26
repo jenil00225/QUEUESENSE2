@@ -38,7 +38,9 @@
               <asp:Label ID="lblTotalUsers" runat="server" Text="0" CssClass="text-2xl font-bold text-slate-900 tabular-nums"></asp:Label>
               <a href="users.aspx" class="text-xs font-semibold text-indigo-600 hover:underline">Manage &rarr;</a>
             </div>
-            <p class="text-xs text-slate-500">Total visitor accounts</p>
+            <p class="text-xs text-slate-500">
+              <asp:Label ID="lblDemoNote" runat="server" Text="Genuine accounts (demo excluded)"></asp:Label>
+            </p>
           </div>
 
           <div class="qs-panel p-4 sm:p-5 space-y-1.5">
@@ -68,6 +70,31 @@
               <a href="queue-monitoring.aspx" class="text-xs font-semibold text-blue-600 hover:underline">Monitor &rarr;</a>
             </div>
             <p class="text-xs text-slate-500">Total tokens issued</p>
+          </div>
+        </div>
+
+        <!-- Category-Wise Performance & Queue Summary -->
+        <div class="qs-panel overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-sm text-slate-900">Category-Wise Bookings &amp; Performance</h3>
+              <p class="text-xs text-slate-500">Aggregated live metrics across all registered venues</p>
+            </div>
+            <a href="categories.aspx" class="text-xs font-semibold text-indigo-600 hover:underline">Manage Categories &rarr;</a>
+          </div>
+          <div class="overflow-x-auto">
+            <asp:GridView ID="GridViewCategoryPerf" runat="server" AutoGenerateColumns="False" GridLines="None" CssClass="qs-table">
+              <Columns>
+                <asp:BoundField DataField="CategoryName" HeaderText="Category" ItemStyle-CssClass="font-semibold text-slate-900" />
+                <asp:BoundField DataField="BusinessCount" HeaderText="Businesses" ItemStyle-CssClass="tabular-nums font-medium" />
+                <asp:BoundField DataField="TotalBookings" HeaderText="Total Bookings" ItemStyle-CssClass="tabular-nums font-bold text-blue-600" />
+                <asp:BoundField DataField="CompletedBookings" HeaderText="Completed" ItemStyle-CssClass="tabular-nums text-emerald-700 font-semibold" />
+                <asp:BoundField DataField="AvgWaitMinutes" HeaderText="Avg Wait (min)" DataFormatString="{0:0.0} min" ItemStyle-CssClass="tabular-nums text-slate-600" />
+              </Columns>
+              <EmptyDataTemplate>
+                <div class="py-8 text-center text-slate-500 text-xs">No category booking metrics recorded yet.</div>
+              </EmptyDataTemplate>
+            </asp:GridView>
           </div>
         </div>
 

@@ -27,6 +27,8 @@
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
 
+        <asp:Label ID="lblMsg" runat="server" Visible="false" CssClass="block p-3 rounded-lg text-xs font-medium border"></asp:Label>
+
         <!-- Business Form -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
           <div class="border-b border-slate-100 pb-3">
@@ -82,6 +84,8 @@
               <asp:DropDownList ID="drpst" runat="server" CssClass="qs-select">
                 <asp:ListItem Value="Active">Active</asp:ListItem>
                 <asp:ListItem Value="Pending">Pending</asp:ListItem>
+                <asp:ListItem Value="Suspended">Suspended</asp:ListItem>
+                <asp:ListItem Value="Rejected">Rejected</asp:ListItem>
                 <asp:ListItem Value="Inactive">Inactive</asp:ListItem>
               </asp:DropDownList>
             </div>
@@ -92,16 +96,29 @@
               <label class="qs-label">Venue Photo (.jpg / .png / .webp)</label>
               <asp:FileUpload ID="flpimg" runat="server" CssClass="qs-input py-1.5 text-xs" />
             </div>
-            <div>
+            <div class="flex flex-wrap items-center gap-2">
               <asp:Button ID="Button1" runat="server" Text="Save Business" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+              <asp:Button ID="btnCancelEdit" runat="server" Text="Reset" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
             </div>
           </div>
         </div>
 
         <!-- Businesses Table -->
         <div class="qs-panel overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200">
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <h3 class="text-sm font-bold text-slate-900">Registered Venues</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <asp:TextBox ID="txtSearch" runat="server" placeholder="Search venue or email..." CssClass="qs-input py-1.5 text-xs w-44 sm:w-52"></asp:TextBox>
+              <asp:DropDownList ID="ddlFilterStatus" runat="server" AutoPostBack="true" OnSelectedIndexChanged="Filters_Changed" CssClass="qs-select w-auto py-1.5 text-xs">
+                <asp:ListItem Value="All" Text="All Statuses"></asp:ListItem>
+                <asp:ListItem Value="Pending" Text="Pending Approval"></asp:ListItem>
+                <asp:ListItem Value="Active" Text="Active"></asp:ListItem>
+                <asp:ListItem Value="Suspended" Text="Suspended"></asp:ListItem>
+                <asp:ListItem Value="Rejected" Text="Rejected"></asp:ListItem>
+              </asp:DropDownList>
+              <asp:DropDownList ID="ddlFilterCat" runat="server" AutoPostBack="true" OnSelectedIndexChanged="Filters_Changed" CssClass="qs-select w-auto py-1.5 text-xs"></asp:DropDownList>
+              <asp:Button ID="btnSearch" runat="server" Text="Filter" OnClick="Filters_Changed" CssClass="qs-btn qs-btn-indigo py-1.5 px-3 text-xs" />
+            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -158,18 +175,22 @@
 
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
-                    <span class='<%# Eval("Status").ToString() == "Active" ? "qs-badge badge-crowd-low" : "qs-badge badge-crowd-moderate" %>'>
-                      <%# Eval("Status") %>
+                    <span class='<%# Eval("Status").ToString() == "Active" ? "qs-badge badge-crowd-low" : (Eval("Status").ToString() == "Pending" ? "qs-badge badge-crowd-moderate" : "qs-badge badge-crowd-high") %>'>
+                      <%# HttpUtility.HtmlEncode(Eval("Status").ToString()) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Actions">
                   <HeaderStyle CssClass="text-right" />
-                  <ItemStyle CssClass="text-right whitespace-nowrap space-x-1.5" />
+                  <ItemStyle CssClass="text-right whitespace-nowrap space-x-1" />
                   <ItemTemplate>
-                    <asp:Button ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Text="Edit" CssClass="qs-btn qs-btn-outline py-1 px-2.5 text-xs" />
-                    <asp:Button ID="btnDelete" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' Text="Delete" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2.5 text-xs" OnClientClick="return confirm('Are you sure you want to delete this business?');" />
+                    <asp:Button ID="btnApprove" runat="server" CommandName="cmd_approve" CommandArgument='<%# Eval("Id") %>' Text="Approve" Visible='<%# Eval("Status").ToString() == "Pending" %>' CssClass="qs-btn qs-btn-secondary py-1 px-2 text-xs" />
+                    <asp:Button ID="btnReject" runat="server" CommandName="cmd_reject" CommandArgument='<%# Eval("Id") %>' Text="Reject" Visible='<%# Eval("Status").ToString() == "Pending" %>' CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2 text-xs" />
+                    <asp:Button ID="btnSuspend" runat="server" CommandName="cmd_suspend" CommandArgument='<%# Eval("Id") %>' Text="Suspend" Visible='<%# Eval("Status").ToString() == "Active" %>' CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs" />
+                    <asp:Button ID="btnReactivate" runat="server" CommandName="cmd_reactivate" CommandArgument='<%# Eval("Id") %>' Text="Reactivate" Visible='<%# Eval("Status").ToString() == "Suspended" || Eval("Status").ToString() == "Rejected" || Eval("Status").ToString() == "Inactive" %>' CssClass="qs-btn qs-btn-primary py-1 px-2 text-xs" />
+                    <asp:Button ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Text="Edit" CssClass="qs-btn qs-btn-outline py-1 px-2 text-xs" />
+                    <asp:Button ID="btnDelete" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' Text="Delete" CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2 text-xs" OnClientClick="return confirm('Are you sure you want to delete this business?');" />
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>

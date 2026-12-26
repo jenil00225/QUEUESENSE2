@@ -1,23 +1,21 @@
 ﻿using System;
-using System.Collections.Generic;
+using System.Data;
 using System.IO;
-using System.Linq;
-using System.Web;
 using System.Web.UI;
 using System.Web.UI.WebControls;
-using System.Data;
-using System.Data.SqlClient;
 
 namespace QueueSense.Business
 {
     public partial class Profile : System.Web.UI.Page
     {
         business_bl emp;
-        category_bl cat_Bl;
         string path, fnm;
         DataSet ds;
-        SqlConnection con;
-        SqlDataAdapter da;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -32,10 +30,6 @@ namespace QueueSense.Business
         void startcon()
         {
             emp = new business_bl();
-            emp.getcon();
-
-            cat_Bl = new category_bl();
-            cat_Bl.getcon();
         }
 
         bool imageUpload()
@@ -43,6 +37,13 @@ namespace QueueSense.Business
             fnm = "";
             if (flpimg.HasFile)
             {
+                if (flpimg.PostedFile != null && flpimg.PostedFile.ContentLength > 2 * 1024 * 1024)
+                {
+                    lblMsg.Text = "Image size must be 2 MB or smaller.";
+                    lblMsg.ForeColor = System.Drawing.Color.Red;
+                    return false;
+                }
+
                 path = Path.GetExtension(flpimg.FileName).ToLower();
                 if (path == ".png" || path == ".jpg" || path == ".jpeg" || path == ".webp" || path == ".gif")
                 {
@@ -59,6 +60,7 @@ namespace QueueSense.Business
                 else
                 {
                     lblMsg.Text = "Please select only png, jpg, jpeg, webp or gif image file.";
+                    lblMsg.ForeColor = System.Drawing.Color.Red;
                     return false;
                 }
             }
@@ -67,8 +69,8 @@ namespace QueueSense.Business
 
         void fillCategory()
         {
-            ds = cat_Bl.selectActive();
-            if (ds.Tables[0].Rows.Count > 0)
+            ds = emp.GetActiveCategories();
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
                 ddlcat.DataSource = ds;
                 ddlcat.DataTextField = "CategoryName";
@@ -80,24 +82,19 @@ namespace QueueSense.Business
         void fillText()
         {
             startcon();
-            if (Session["unm"] != null)
-            {
-                ds = emp.selectbyEmail(Session["unm"].ToString());
-            }
-            else
-            {
-                ds = emp.select();
-            }
+            int bid = app_security.GetSessionId("bid");
+            ds = bid > 0 ? emp.selectbyId(bid) : emp.selectbyEmail(app_security.GetSessionString("unm"));
 
-            if (ds.Tables[0].Rows.Count > 0)
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
-                ViewState["id"] = ds.Tables[0].Rows[0]["Id"].ToString();
-                txtfnm.Text = ds.Tables[0].Rows[0]["FullName"].ToString();
-                txtphn.Text = ds.Tables[0].Rows[0]["Phone"].ToString();
-                txteml.Text = ds.Tables[0].Rows[0]["Email"].ToString();
-                txtbnm.Text = ds.Tables[0].Rows[0]["BusinessName"].ToString();
+                DataRow r = ds.Tables[0].Rows[0];
+                ViewState["id"] = r["Id"].ToString();
+                txtfnm.Text = r["FullName"].ToString();
+                txtphn.Text = r["Phone"].ToString();
+                txteml.Text = r["Email"].ToString();
+                txtbnm.Text = r["BusinessName"].ToString();
 
-                string catVal = ds.Tables[0].Rows[0]["Category"].ToString();
+                string catVal = r["Category"].ToString();
                 if (ddlcat.Items.FindByValue(catVal) != null)
                 {
                     ddlcat.SelectedValue = catVal;
@@ -108,14 +105,13 @@ namespace QueueSense.Business
                     ddlcat.SelectedValue = catVal;
                 }
 
-                txtaddr.Text = ds.Tables[0].Rows[0]["Address"].ToString();
-                txtcap.Text = ds.Tables[0].Rows[0]["Capacity"].ToString();
-                txtopen.Text = ds.Tables[0].Rows[0]["OpenTime"].ToString();
-                txtclose.Text = ds.Tables[0].Rows[0]["CloseTime"].ToString();
-                txtpass.Text = ds.Tables[0].Rows[0]["Password"].ToString();
-                ViewState["st"] = ds.Tables[0].Rows[0]["Status"].ToString();
+                txtaddr.Text = r["Address"].ToString();
+                txtcap.Text = r["Capacity"].ToString();
+                txtopen.Text = r["OpenTime"].ToString();
+                txtclose.Text = r["CloseTime"].ToString();
+                txtpass.Text = "";
 
-                string imgPath = ds.Tables[0].Rows[0]["Image"].ToString();
+                string imgPath = r["Image"].ToString();
                 ViewState["img"] = imgPath;
                 if (imgPath != "")
                 {
@@ -127,71 +123,78 @@ namespace QueueSense.Business
                     imgBusiness.Visible = false;
                 }
 
-                if (Session["unm"] != null)
-                {
-                    Session["name"] = txtbnm.Text;
-                    Session["cat"] = catVal;
-                }
+                Session["name"] = txtbnm.Text;
+                Session["cat"] = catVal;
             }
         }
 
         protected void Button1_Click(object sender, EventArgs e)
         {
-            if (ViewState["id"] != null)
+            int bid = app_security.GetSessionId("bid");
+            if (bid <= 0)
             {
-                if (!imageUpload())
-                {
-                    return;
-                }
-                if (fnm == "" && ViewState["img"] != null)
-                {
-                    fnm = ViewState["img"].ToString();
-                }
+                lblMsg.Text = "Session expired. Please sign in again.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
 
-                con = emp.getcon();
-                int cid = 0;
-                if (ddlcat.SelectedItem != null)
-                {
-                    string safeCat = ddlcat.SelectedItem.Text.Replace("'", "''");
-                    da = new SqlDataAdapter("select Id from Category where CategoryName='" + safeCat + "'", con);
-                    ds = new DataSet();
-                    da.Fill(ds);
-                    if (ds.Tables[0].Rows.Count > 0)
-                    {
-                        ViewState["cid"] = ds.Tables[0].Rows[0][0].ToString();
-                        cid = Convert.ToInt32(ViewState["cid"]);
-                    }
-                }
+            if (string.IsNullOrWhiteSpace(txtbnm.Text) || string.IsNullOrWhiteSpace(txtfnm.Text) || string.IsNullOrWhiteSpace(txtaddr.Text))
+            {
+                lblMsg.Text = "Business name, contact name, and address are required.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
 
-                string st = ViewState["st"] != null && ViewState["st"].ToString() != "" ? ViewState["st"].ToString() : "Active";
-                emp.update(
-                    Convert.ToInt32(ViewState["id"]),
-                    cid,
-                    txtfnm.Text,
-                    txtphn.Text,
-                    txteml.Text,
-                    txtbnm.Text,
-                    ddlcat.SelectedValue,
-                    txtaddr.Text,
-                    txtcap.Text,
-                    txtopen.Text,
-                    txtclose.Text,
-                    txtpass.Text,
-                    st,
-                    fnm
-                );
-                if (Session["unm"] != null)
-                {
-                    Session["unm"] = txteml.Text;
-                    Session["name"] = txtbnm.Text;
-                    Session["cat"] = ddlcat.SelectedValue;
-                }
-                lblMsg.Text = "Business profile updated successfully in SQL database!";
+            int capVal;
+            if (!int.TryParse((txtcap.Text ?? "").Trim(), out capVal) || capVal <= 0)
+            {
+                lblMsg.Text = "Capacity must be a positive number.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+
+            string newPass = (txtpass.Text ?? "").Trim();
+            if (newPass != "" && newPass.Length < 6)
+            {
+                lblMsg.Text = "If changing password, new password must be at least 6 characters.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                return;
+            }
+
+            if (!imageUpload()) return;
+            if (fnm == "" && ViewState["img"] != null)
+            {
+                fnm = ViewState["img"].ToString();
+            }
+
+            string errorMsg;
+            if (emp.UpdateBusinessProfileOwned(
+                bid,
+                txtfnm.Text.Trim(),
+                txtphn.Text.Trim(),
+                txteml.Text.Trim(),
+                txtbnm.Text.Trim(),
+                ddlcat.SelectedValue,
+                txtaddr.Text.Trim(),
+                capVal.ToString(),
+                txtopen.Text.Trim(),
+                txtclose.Text.Trim(),
+                newPass,
+                fnm,
+                out errorMsg))
+            {
+                Session["unm"] = txteml.Text.Trim();
+                Session["name"] = txtbnm.Text.Trim();
+                Session["cat"] = ddlcat.SelectedValue;
+                app_security.LogAudit("business", txteml.Text.Trim(), "BusinessProfileUpdated", "Business", bid.ToString(), "Updated profile details.");
+                lblMsg.ForeColor = System.Drawing.Color.Teal;
+                lblMsg.Text = "Business profile updated securely!";
                 fillText();
             }
             else
             {
-                lblMsg.Text = "No business record found. Please register or login as a Business first.";
+                lblMsg.ForeColor = System.Drawing.Color.Red;
+                lblMsg.Text = Server.HtmlEncode(errorMsg);
             }
         }
     }

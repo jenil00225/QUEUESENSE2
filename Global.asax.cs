@@ -26,9 +26,24 @@ namespace QueueSense
 
             string unm = ctx.Session["unm"] as string;
             string role = ctx.Session["role"] as string;
+            bool hasRoleId = false;
 
-            if (string.IsNullOrEmpty(unm) || !string.Equals(role, requiredRole, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(requiredRole, "admin", StringComparison.OrdinalIgnoreCase))
             {
+                hasRoleId = app_security.GetSessionId("aid") > 0;
+            }
+            else if (string.Equals(requiredRole, "business", StringComparison.OrdinalIgnoreCase))
+            {
+                hasRoleId = app_security.GetSessionId("bid") > 0;
+            }
+            else if (string.Equals(requiredRole, "user", StringComparison.OrdinalIgnoreCase))
+            {
+                hasRoleId = app_security.GetSessionId("uid") > 0;
+            }
+
+            if (string.IsNullOrEmpty(unm) || !string.Equals(role, requiredRole, StringComparison.OrdinalIgnoreCase) || !hasRoleId)
+            {
+                ctx.Session.Clear();
                 ctx.Response.Redirect("~/login.aspx", true);
             }
         }

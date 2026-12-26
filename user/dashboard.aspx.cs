@@ -22,6 +22,11 @@ namespace QueueSense.User
         complaint_bl cmp;
         DataSet ds;
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -32,11 +37,11 @@ namespace QueueSense.User
 
         void loadDashboard()
         {
-            string uName = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
 
             q = new queue_bl();
-            q.getcon();
-            ds = (uName != "") ? q.selectbyUser(uName) : new DataSet();
+            ds = q.selectbyUserOwned(uid, uName);
 
             int waiting = 0;
             int completed = 0;
@@ -44,6 +49,8 @@ namespace QueueSense.User
             string firstActiveBiz = "";
             string firstActiveStatus = "";
             string firstActiveSrv = "";
+            int firstPos = 0;
+            int firstWait = 0;
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -52,16 +59,19 @@ namespace QueueSense.User
 
                 for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
                 {
-                    string st = ds.Tables[0].Rows[i]["Status"].ToString();
+                    DataRow r = ds.Tables[0].Rows[i];
+                    string st = r["Status"].ToString();
                     if (st.Equals("Waiting", StringComparison.OrdinalIgnoreCase) || st.Equals("Serving", StringComparison.OrdinalIgnoreCase))
                     {
                         waiting++;
                         if (firstActiveToken == "")
                         {
-                            firstActiveToken = ds.Tables[0].Rows[i]["TokenNumber"].ToString();
-                            firstActiveBiz = ds.Tables[0].Rows[i]["BusinessName"].ToString();
+                            firstActiveToken = r["TokenNumber"].ToString();
+                            firstActiveBiz = r["BusinessName"].ToString();
                             firstActiveStatus = st;
-                            firstActiveSrv = ds.Tables[0].Rows[i]["ServiceName"].ToString();
+                            firstActiveSrv = r["ServiceName"].ToString();
+                            firstPos = r["QueuePosition"] != DBNull.Value ? Convert.ToInt32(r["QueuePosition"]) : 0;
+                            firstWait = r["EstWaitMinutes"] != DBNull.Value ? Convert.ToInt32(r["EstWaitMinutes"]) : 0;
                         }
                     }
                     else if (st.Equals("Completed", StringComparison.OrdinalIgnoreCase))
@@ -81,12 +91,13 @@ namespace QueueSense.User
 
             if (firstActiveToken != "")
             {
-                lblTopToken.Text = "Token Active: " + firstActiveToken;
-                lblActiveToken.Text = firstActiveToken;
-                lblActiveStatus.Text = firstActiveStatus;
-                lblActiveBiz.Text = firstActiveBiz;
-                lblHeroTitle.Text = firstActiveToken + " — " + firstActiveBiz;
-                lblHeroSub.Text = "Service: " + firstActiveSrv + " | Status: " + firstActiveStatus;
+                lblTopToken.Text = "Token Active: " + Server.HtmlEncode(firstActiveToken);
+                lblActiveToken.Text = Server.HtmlEncode(firstActiveToken);
+                lblActiveStatus.Text = Server.HtmlEncode(firstActiveStatus);
+                lblActiveBiz.Text = Server.HtmlEncode(firstActiveBiz);
+                lblHeroTitle.Text = Server.HtmlEncode(firstActiveToken + " — " + firstActiveBiz);
+                string posNote = firstPos > 0 ? (" | Position #" + firstPos + " (~" + firstWait + " min wait)") : "";
+                lblHeroSub.Text = Server.HtmlEncode("Service: " + firstActiveSrv + " | Status: " + firstActiveStatus + posNote);
             }
             else
             {
@@ -99,8 +110,7 @@ namespace QueueSense.User
             }
 
             cmp = new complaint_bl();
-            cmp.getcon();
-            DataSet dsCmp = (uName != "") ? cmp.selectbyUser(uName) : new DataSet();
+            DataSet dsCmp = cmp.selectbyUserOwned(uid, uName);
             lblComplaintCount.Text = (dsCmp.Tables.Count > 0) ? dsCmp.Tables[0].Rows.Count.ToString() : "0";
         }
     }

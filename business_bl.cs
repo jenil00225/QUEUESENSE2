@@ -1,97 +1,1134 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
-using System.Web;
-using System.Data.SqlClient;
-using System.Data;
 using System.Configuration;
+using System.Data;
+using System.Data.SqlClient;
 
 namespace QueueSense
 {
+    /// <summary>
+    /// Single shared Business Logic class for the entire Business module
+    /// (plus parameterized Admin/Public Business directory queries).
+    /// All pages under /business/ call ONLY this class.
+    /// </summary>
     public class business_bl
     {
-        SqlConnection con;
-        SqlCommand cmd;
-        SqlDataAdapter da;
-        DataSet ds;
-
-        string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
+        private readonly string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
 
         public SqlConnection getcon()
         {
-            con = new SqlConnection(s);
+            SqlConnection con = new SqlConnection(s);
             con.Open();
             return con;
         }
 
+        // ------------------------------------------------------------------
+        // Authentication & Registration / Profile
+        // ------------------------------------------------------------------
+
+        public bool AuthenticateBusiness(
+            string email,
+            string plainPassword,
+            out int bizId,
+            out string bizName,
+            out string category,
+            out string status,
+            out string normalizedEmail)
+        {
+            bizId = 0;
+            bizName = string.Empty;
+            category = string.Empty;
+            status = string.Empty;
+            normalizedEmail = string.Empty;
+
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 Id, BusinessName, Category, Status, Email, Password " +
+                "FROM dbo.Business WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em)", con))
+            {
+                cmd.Parameters.AddWithValue("@em", (email ?? string.Empty).Trim());
+                con.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    if (!r.Read()) return false;
+                    string storedHash = r["Password"].ToString();
+                    if (!app_security.VerifyPassword(plainPassword, storedHash)) return false;
+
+                    bizId = Convert.ToInt32(r["Id"]);
+                    bizName = r["BusinessName"].ToString();
+                    category = r["Category"].ToString();
+                    status = r["Status"].ToString().Trim();
+                    normalizedEmail = r["Email"].ToString();
+                    return true;
+                }
+            }
+        }
+
+        public bool EmailExists(string email, int excludeId = 0)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT COUNT(*) FROM dbo.Business WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em) AND Id <> @exId", con))
+            {
+                cmd.Parameters.AddWithValue("@em", (email ?? string.Empty).Trim());
+                cmd.Parameters.Add("@exId", SqlDbType.Int).Value = excludeId;
+                con.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
+        }
+
+        public int GetCategoryIdByName(string categoryName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 Id FROM dbo.Category WHERE LOWER(LTRIM(RTRIM(CategoryName)))=LOWER(@cn)", con))
+            {
+                cmd.Parameters.AddWithValue("@cn", (categoryName ?? string.Empty).Trim());
+                con.Open();
+                object res = cmd.ExecuteScalar();
+                return res != null && res != DBNull.Value ? Convert.ToInt32(res) : 0;
+            }
+        }
+
         public void insert(int cid, string fnm, string phn, string eml, string bnm, string cat, string addr, string cap, string optm, string cltm, string pass, string st, string img)
         {
-            cmd = new SqlCommand(
-                "INSERT INTO Business(CatId, FullName, Phone, Email, BusinessName, Category, Address, Capacity, OpenTime, CloseTime, Password, Status, Image) VALUES('"
-                + cid + "', '" + fnm + "', '" + phn + "', '" + eml + "', '" + bnm + "', '" + cat + "', '" + addr + "', '" + cap + "', '" + optm + "', '" + cltm + "', '" + pass + "', '" + st + "', '" + img + "')", con);
+            int resolvedCid = cid > 0 ? cid : GetCategoryIdByName(cat);
+            string passHash = pass != null && pass.StartsWith("PBKDF2$", StringComparison.Ordinal)
+                ? pass
+                : app_security.HashPassword(string.IsNullOrWhiteSpace(pass) ? Guid.NewGuid().ToString("N") : pass.Trim());
 
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "INSERT INTO dbo.Business(CatId, FullName, Phone, Email, BusinessName, Category, Address, Capacity, OpenTime, CloseTime, Password, Status, Image, QueuePaused) " +
+                "VALUES(@cid, @fnm, @phn, @eml, @bnm, @cat, @addr, @cap, @op, @cl, @pw, @st, @img, 0)", con))
+            {
+                cmd.Parameters.Add("@cid", SqlDbType.Int).Value = resolvedCid > 0 ? (object)resolvedCid : DBNull.Value;
+                cmd.Parameters.AddWithValue("@fnm", (fnm ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@phn", (phn ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@eml", (eml ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@bnm", (bnm ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cat", (cat ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@addr", (addr ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cap", (cap ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@op", (optm ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cl", (cltm ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@pw", passHash);
+                cmd.Parameters.AddWithValue("@st", string.IsNullOrWhiteSpace(st) ? "Pending" : st.Trim());
+                cmd.Parameters.AddWithValue("@img", (img ?? string.Empty).Trim());
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
         public DataSet select()
         {
-            da = new SqlDataAdapter("select * from Business", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            return Query("SELECT * FROM dbo.Business ORDER BY Id DESC");
+        }
+
+        public DataSet selectFiltered(string search, string statusFilter, string categoryFilter)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Business " +
+                "WHERE (@q='' OR BusinessName LIKE '%' + @q + '%' OR FullName LIKE '%' + @q + '%' OR Email LIKE '%' + @q + '%') " +
+                "AND (@st='All' OR LTRIM(RTRIM(Status))=@st) " +
+                "AND (@cat='All' OR LTRIM(RTRIM(LOWER(Category)))=LOWER(@cat)) " +
+                "ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.AddWithValue("@q", (search ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@st", string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter.Trim());
+                cmd.Parameters.AddWithValue("@cat", string.IsNullOrWhiteSpace(categoryFilter) ? "All" : categoryFilter.Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public DataSet selectActiveExplore()
         {
-            da = new SqlDataAdapter("SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM Business b INNER JOIN Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) WHERE b.Status='Active' AND c.Status='Active'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            return Query(
+                "SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM dbo.Business b " +
+                "INNER JOIN dbo.Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
+                "WHERE b.Status='Active' AND c.Status='Active'");
         }
 
         public DataSet selectbyCategoryId(int cid)
         {
-            da = new SqlDataAdapter("SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM Business b INNER JOIN Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) WHERE b.Status='Active' AND c.Status='Active' AND c.Id='" + cid + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM dbo.Business b " +
+                "INNER JOIN dbo.Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
+                "WHERE b.Status='Active' AND c.Status='Active' AND c.Id=@cid", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@cid", SqlDbType.Int).Value = cid;
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public DataSet selectbyCategory(string cat)
         {
-            string safeCat = (cat ?? "").Replace("'", "''");
-            da = new SqlDataAdapter("SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM Business b INNER JOIN Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) WHERE b.Status='Active' AND c.Status='Active' AND LTRIM(RTRIM(LOWER(c.CategoryName))) = LTRIM(RTRIM(LOWER('" + safeCat + "')))", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM dbo.Business b " +
+                "INNER JOIN dbo.Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
+                "WHERE b.Status='Active' AND c.Status='Active' AND LTRIM(RTRIM(LOWER(c.CategoryName)))=LTRIM(RTRIM(LOWER(@cat)))", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.AddWithValue("@cat", (cat ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
+        }
+
+        public DataSet selectDetailsWithIcon(int id)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT b.*, ISNULL(c.Icon, '') AS CatIcon FROM dbo.Business b " +
+                "LEFT JOIN dbo.Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
+                "WHERE b.Id=@id", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public DataSet selectbyId(int id)
         {
-            da = new SqlDataAdapter("select * from Business where Id='" + id + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT * FROM dbo.Business WHERE Id=@id", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public DataSet selectbyEmail(string eml)
         {
-            da = new SqlDataAdapter("select * from Business where Email='" + eml + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT * FROM dbo.Business WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em)", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.AddWithValue("@em", (eml ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
-        public void update(int id, int cid, string fnm, string phn, string eml, string bnm, string cat, string addr, string cap, string optm, string cltm, string pass, string st, string img)
+        public void update(int id, int cid, string fnm, string phn, string eml, string bnm, string cat, string addr, string cap, string optm, string cltm, string passOrBlank, string st, string img)
         {
-            cmd = new SqlCommand("update Business set CatId='" + cid + "', FullName='" + fnm + "', Phone='" + phn + "', Email='" + eml + "', BusinessName='" + bnm + "', Category='" + cat + "', Address='" + addr + "', Capacity='" + cap + "', OpenTime='" + optm + "', CloseTime='" + cltm + "', Password='" + pass + "', Status='" + st + "', Image='" + img + "' where Id='" + id + "'", con);
-            cmd.ExecuteNonQuery();
+            int resolvedCid = cid > 0 ? cid : GetCategoryIdByName(cat);
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                string sql =
+                    "UPDATE dbo.Business SET CatId=@cid, FullName=@fnm, Phone=@phn, Email=@eml, BusinessName=@bnm, " +
+                    "Category=@cat, Address=@addr, Capacity=@cap, OpenTime=@op, CloseTime=@cl, Status=@st, Image=@img";
+
+                bool updatePass = !string.IsNullOrWhiteSpace(passOrBlank);
+                if (updatePass)
+                {
+                    sql += ", Password=@pw";
+                }
+                sql += " WHERE Id=@id";
+
+                using (SqlCommand cmd = new SqlCommand(sql, con))
+                {
+                    cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                    cmd.Parameters.Add("@cid", SqlDbType.Int).Value = resolvedCid > 0 ? (object)resolvedCid : DBNull.Value;
+                    cmd.Parameters.AddWithValue("@fnm", (fnm ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@phn", (phn ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@eml", (eml ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@bnm", (bnm ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@cat", (cat ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@addr", (addr ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@cap", (cap ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@op", (optm ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@cl", (cltm ?? string.Empty).Trim());
+                    cmd.Parameters.AddWithValue("@st", string.IsNullOrWhiteSpace(st) ? "Active" : st.Trim());
+                    cmd.Parameters.AddWithValue("@img", (img ?? string.Empty).Trim());
+                    if (updatePass)
+                    {
+                        string hash = passOrBlank.StartsWith("PBKDF2$", StringComparison.Ordinal)
+                            ? passOrBlank
+                            : app_security.HashPassword(passOrBlank.Trim());
+                        cmd.Parameters.AddWithValue("@pw", hash);
+                    }
+                    cmd.ExecuteNonQuery();
+                }
+
+                // Keep name-joined historical columns synchronized via BusinessId FK
+                SyncBusinessNameReferences(con, id, (bnm ?? string.Empty).Trim());
+            }
+        }
+
+        public bool UpdateBusinessProfileOwned(
+            int bizId,
+            string fullName,
+            string phone,
+            string email,
+            string bizName,
+            string categoryName,
+            string address,
+            string capacity,
+            string openTime,
+            string closeTime,
+            string newPlainPassword,
+            string imagePath,
+            out string errorMsg)
+        {
+            errorMsg = string.Empty;
+            if (!app_security.IsValidEmail(email))
+            {
+                errorMsg = "Please enter a valid business email address.";
+                return false;
+            }
+            if (!app_security.IsValidPhone(phone))
+            {
+                errorMsg = "Please enter a valid contact phone number (7-15 digits).";
+                return false;
+            }
+            if (EmailExists(email, bizId))
+            {
+                errorMsg = "Another business already uses this email address.";
+                return false;
+            }
+
+            DataSet dsCurrent = selectbyId(bizId);
+            if (dsCurrent.Tables.Count == 0 || dsCurrent.Tables[0].Rows.Count == 0)
+            {
+                errorMsg = "Business account not found.";
+                return false;
+            }
+
+            string currentStatus = dsCurrent.Tables[0].Rows[0]["Status"].ToString();
+            int cid = GetCategoryIdByName(categoryName);
+            update(bizId, cid, fullName, app_security.NormalizePhone(phone), email, bizName, categoryName, address, capacity, openTime, closeTime, newPlainPassword, currentStatus, imagePath);
+            return true;
+        }
+
+        public void UpdateStatusAdmin(int id, string newStatus, string adminEmail)
+        {
+            string bnm = string.Empty;
+            DataSet ds = selectbyId(id);
+            if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
+            {
+                bnm = ds.Tables[0].Rows[0]["BusinessName"].ToString();
+            }
+
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("UPDATE dbo.Business SET Status=@st WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                cmd.Parameters.AddWithValue("@st", newStatus);
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+
+            if (!string.IsNullOrEmpty(bnm))
+            {
+                notification_bl notif = new notification_bl();
+                string tp = newStatus == "Active" ? "success" : "warning";
+                notif.insert("business", bnm, "Account Status: " + newStatus, "Administrator changed your account status to " + newStatus + ".", tp);
+            }
+
+            app_security.LogAudit("admin", adminEmail, "BusinessStatusChange", "Business", id.ToString(), bnm + " status set to " + newStatus);
         }
 
         public void delete(int id)
         {
-            cmd = new SqlCommand("delete from Business where Id='" + id + "'", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                using (SqlTransaction tx = con.BeginTransaction())
+                {
+                    foreach (string table in new[] { "Queue", "Counter", "Crowd", "Review", "Complaint" })
+                    {
+                        using (SqlCommand clr = new SqlCommand("UPDATE dbo." + table + " SET BusinessId=NULL WHERE BusinessId=@id", con, tx))
+                        {
+                            clr.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                            clr.ExecuteNonQuery();
+                        }
+                    }
+                    using (SqlCommand delFav = new SqlCommand("DELETE FROM dbo.Favorites WHERE BusinessId=@id", con, tx))
+                    {
+                        delFav.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                        delFav.ExecuteNonQuery();
+                    }
+                    using (SqlCommand delBiz = new SqlCommand("DELETE FROM dbo.Business WHERE Id=@id", con, tx))
+                    {
+                        delBiz.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                        delBiz.ExecuteNonQuery();
+                    }
+                    tx.Commit();
+                }
+            }
+        }
+
+        private static void SyncBusinessNameReferences(SqlConnection con, int bizId, string newBizName)
+        {
+            if (string.IsNullOrEmpty(newBizName)) return;
+            foreach (string tbl in new[] { "Queue", "Counter", "Crowd", "Review" })
+            {
+                using (SqlCommand c = new SqlCommand("UPDATE dbo." + tbl + " SET BusinessName=@bn WHERE BusinessId=@bid", con))
+                {
+                    c.Parameters.AddWithValue("@bn", newBizName);
+                    c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c.ExecuteNonQuery();
+                }
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Business Dashboard, Notifications & Categories (for /business/*)
+        // ------------------------------------------------------------------
+
+        public DataSet GetActiveCategories()
+        {
+            return Query("SELECT Id, CategoryName, Icon, Capacity FROM dbo.Category WHERE Status='Active' ORDER BY CategoryName");
+        }
+
+        public DataSet GetBusinessNotifications(string bizName)
+        {
+            return new notification_bl().selectbyRecipient("business", bizName);
+        }
+
+        public int GetBusinessUnreadNotificationCount(string bizName)
+        {
+            return new notification_bl().getUnreadCount("business", bizName);
+        }
+
+        public void MarkAllBusinessNotificationsRead(string bizName)
+        {
+            new notification_bl().markAllRead("business", bizName);
+        }
+
+        // ------------------------------------------------------------------
+        // Business Queue Operations (Single Source inside business_bl.cs)
+        // ------------------------------------------------------------------
+
+        public bool IsQueuePaused(int bizId)
+        {
+            if (bizId <= 0) return false;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT ISNULL(QueuePaused, 0) FROM dbo.Business WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = bizId;
+                con.Open();
+                object res = cmd.ExecuteScalar();
+                return res != null && res != DBNull.Value && Convert.ToBoolean(res);
+            }
+        }
+
+        public void SetQueuePaused(int bizId, bool paused)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("UPDATE dbo.Business SET QueuePaused=@p WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.Add("@p", SqlDbType.Bit).Value = paused;
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public DataSet GetQueuesByBusiness(int bizId, string bizName, string statusFilter = "All", string queueTypeFilter = "All")
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Queue " +
+                "WHERE (BusinessId=@bid OR (@bid=0 AND LTRIM(RTRIM(LOWER(BusinessName)))=LOWER(@bn))) " +
+                "AND (@st='All' OR LTRIM(RTRIM(Status))=@st) " +
+                "AND (@qt='All' OR ISNULL(QueueType,'Online')=@qt) " +
+                "ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@st", string.IsNullOrWhiteSpace(statusFilter) ? "All" : statusFilter.Trim());
+                cmd.Parameters.AddWithValue("@qt", string.IsNullOrWhiteSpace(queueTypeFilter) ? "All" : queueTypeFilter.Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
+        }
+
+        public DataRow GetQueueByIdOwned(int queueId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 * FROM dbo.Queue WHERE Id=@qid AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@qid", SqlDbType.Int).Value = queueId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 ? ds.Tables[0].Rows[0] : null;
+            }
+        }
+
+        public bool GenerateWalkInToken(int bizId, string bizName, string customerName, string serviceName, out string tokenNo, out string errorMsg)
+        {
+            tokenNo = string.Empty;
+            errorMsg = string.Empty;
+
+            if (string.IsNullOrWhiteSpace(customerName))
+            {
+                errorMsg = "Please enter customer name for walk-in token.";
+                return false;
+            }
+            if (IsQueuePaused(bizId))
+            {
+                errorMsg = "Queue is currently paused. Resume the queue before issuing new walk-in tokens.";
+                return false;
+            }
+
+            string prefix = GetTokenPrefix();
+            string joinedTime = DateTime.Now.ToString("hh:mm tt");
+
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                using (SqlTransaction tx = con.BeginTransaction(IsolationLevel.Serializable))
+                {
+                    using (SqlCommand maxCmd = new SqlCommand("SELECT ISNULL(MAX(Id), 0) FROM dbo.Queue WITH (UPDLOCK, HOLDLOCK)", con, tx))
+                    {
+                        int nextNum = 101 + Convert.ToInt32(maxCmd.ExecuteScalar());
+                        tokenNo = prefix + nextNum;
+                    }
+
+                    using (SqlCommand ins = new SqlCommand(
+                        "INSERT INTO dbo.Queue(TokenNumber, CustomerName, BusinessName, ServiceName, Status, JoinedTime, BusinessId, UserId, QueueType, CreatedAt) " +
+                        "VALUES(@tkn, @cnm, @bnm, @srv, 'Waiting', @tm, @bid, NULL, 'Walk-in', GETDATE())", con, tx))
+                    {
+                        ins.Parameters.AddWithValue("@tkn", tokenNo);
+                        ins.Parameters.AddWithValue("@cnm", customerName.Trim());
+                        ins.Parameters.AddWithValue("@bnm", (bizName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@srv", string.IsNullOrWhiteSpace(serviceName) ? "General" : serviceName.Trim());
+                        ins.Parameters.AddWithValue("@tm", joinedTime);
+                        ins.Parameters.Add("@bid", SqlDbType.Int).Value = bizId > 0 ? (object)bizId : DBNull.Value;
+                        ins.ExecuteNonQuery();
+                    }
+
+                    tx.Commit();
+                    return true;
+                }
+            }
+        }
+
+        public bool CallNextToken(int bizId, string bizName, out string calledToken, out string errorMsg)
+        {
+            calledToken = string.Empty;
+            errorMsg = string.Empty;
+
+            if (IsQueuePaused(bizId))
+            {
+                errorMsg = "Queue is currently paused. Resume queue before calling the next customer.";
+                return false;
+            }
+
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                using (SqlTransaction tx = con.BeginTransaction(IsolationLevel.Serializable))
+                {
+                    int activeCounters = 1;
+                    using (SqlCommand cntCmd = new SqlCommand(
+                        "SELECT COUNT(*) FROM dbo.Counter WITH (HOLDLOCK) WHERE (BusinessId=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) AND Status='Active' AND ISNULL(IsActive,1)=1", con, tx))
+                    {
+                        cntCmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        cntCmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        int c = Convert.ToInt32(cntCmd.ExecuteScalar());
+                        if (c > 0) activeCounters = c;
+                    }
+
+                    using (SqlCommand srvCmd = new SqlCommand(
+                        "SELECT COUNT(*) FROM dbo.Queue WITH (UPDLOCK, HOLDLOCK) WHERE (BusinessId=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) AND Status='Serving'", con, tx))
+                    {
+                        srvCmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        srvCmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        int currentlyServing = Convert.ToInt32(srvCmd.ExecuteScalar());
+                        if (currentlyServing >= activeCounters)
+                        {
+                            errorMsg = "All " + activeCounters + " active counter(s) are already serving a customer. Complete or skip an active token first.";
+                            return false;
+                        }
+                    }
+
+                    int nextId = 0;
+                    string cust = string.Empty;
+                    string srv = string.Empty;
+                    using (SqlCommand nextCmd = new SqlCommand(
+                        "SELECT TOP 1 Id, TokenNumber, CustomerName, ServiceName FROM dbo.Queue WITH (UPDLOCK, HOLDLOCK) " +
+                        "WHERE (BusinessId=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) AND Status='Waiting' ORDER BY Id ASC", con, tx))
+                    {
+                        nextCmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        nextCmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        using (SqlDataReader r = nextCmd.ExecuteReader())
+                        {
+                            if (!r.Read())
+                            {
+                                errorMsg = "No waiting tokens available in the queue.";
+                                return false;
+                            }
+                            nextId = Convert.ToInt32(r["Id"]);
+                            calledToken = r["TokenNumber"].ToString();
+                            cust = r["CustomerName"].ToString();
+                            srv = r["ServiceName"].ToString();
+                        }
+                    }
+
+                    using (SqlCommand upd = new SqlCommand(
+                        "UPDATE dbo.Queue SET Status='Serving', ServingStartedAt=ISNULL(ServingStartedAt, GETDATE()) WHERE Id=@id AND Status='Waiting'", con, tx))
+                    {
+                        upd.Parameters.Add("@id", SqlDbType.Int).Value = nextId;
+                        if (upd.ExecuteNonQuery() == 0)
+                        {
+                            errorMsg = "Token was already claimed by another counter.";
+                            return false;
+                        }
+                    }
+
+                    tx.Commit();
+                    NotifyCustomerIfOnline(cust, calledToken, bizName, srv, "Serving");
+                    return true;
+                }
+            }
+        }
+
+        public bool UpdateQueueStatusOwned(int queueId, int bizId, string bizName, string newStatus, string serviceName, string customerName, out string errorMsg)
+        {
+            errorMsg = string.Empty;
+            DataRow current = GetQueueByIdOwned(queueId, bizId, bizName);
+            if (current == null)
+            {
+                errorMsg = "Unauthorized or missing queue token.";
+                return false;
+            }
+
+            string prevStatus = current["Status"].ToString().Trim();
+            string tokenNo = current["TokenNumber"].ToString();
+
+            // Prevent setting multiple conflicting Serving tokens beyond counter capacity
+            if (string.Equals(newStatus, "Serving", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(prevStatus, "Serving", StringComparison.OrdinalIgnoreCase))
+            {
+                using (SqlConnection conChk = new SqlConnection(s))
+                {
+                    conChk.Open();
+                    int activeCounters = 1;
+                    using (SqlCommand c1 = new SqlCommand(
+                        "SELECT COUNT(*) FROM dbo.Counter WHERE (BusinessId=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) AND Status='Active' AND ISNULL(IsActive,1)=1", conChk))
+                    {
+                        c1.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c1.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        int cntVal = Convert.ToInt32(c1.ExecuteScalar());
+                        if (cntVal > 0) activeCounters = cntVal;
+                    }
+                    using (SqlCommand c2 = new SqlCommand(
+                        "SELECT COUNT(*) FROM dbo.Queue WHERE (BusinessId=@bid OR LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) AND Status='Serving' AND Id <> @qid", conChk))
+                    {
+                        c2.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c2.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        c2.Parameters.Add("@qid", SqlDbType.Int).Value = queueId;
+                        if (Convert.ToInt32(c2.ExecuteScalar()) >= activeCounters)
+                        {
+                            errorMsg = "Cannot mark Serving: all " + activeCounters + " active counter(s) are currently busy.";
+                            return false;
+                        }
+                    }
+                }
+            }
+
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE dbo.Queue SET CustomerName=@cnm, ServiceName=@srv, Status=@st, " +
+                "ServingStartedAt = CASE WHEN @st='Serving' THEN ISNULL(ServingStartedAt, GETDATE()) ELSE ServingStartedAt END, " +
+                "CompletedAt = CASE WHEN @st IN ('Completed','Cancelled','Skipped') THEN GETDATE() ELSE CompletedAt END " +
+                "WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = queueId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cnm", string.IsNullOrWhiteSpace(customerName) ? current["CustomerName"].ToString() : customerName.Trim());
+                cmd.Parameters.AddWithValue("@srv", string.IsNullOrWhiteSpace(serviceName) ? current["ServiceName"].ToString() : serviceName.Trim());
+                cmd.Parameters.AddWithValue("@st", newStatus);
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+
+            NotifyCustomerIfOnline(
+                string.IsNullOrWhiteSpace(customerName) ? current["CustomerName"].ToString() : customerName.Trim(),
+                tokenNo,
+                bizName,
+                string.IsNullOrWhiteSpace(serviceName) ? current["ServiceName"].ToString() : serviceName.Trim(),
+                newStatus);
+
+            return true;
+        }
+
+        public bool DeleteQueueOwned(int queueId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Queue WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = queueId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Business Services & Counters
+        // ------------------------------------------------------------------
+
+        public DataSet GetCountersByBusiness(int bizId, string bizName, string categoryFilter = "All")
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Counter " +
+                "WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) " +
+                "AND (@cat='All' OR LOWER(LTRIM(RTRIM(ISNULL(CategoryName,''))))=LOWER(@cat)) " +
+                "ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@cat", string.IsNullOrWhiteSpace(categoryFilter) ? "All" : categoryFilter.Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
+        }
+
+        public DataRow GetCounterByIdOwned(int counterId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 * FROM dbo.Counter WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = counterId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 ? ds.Tables[0].Rows[0] : null;
+            }
+        }
+
+        public void SaveCounterOwned(int? counterId, int bizId, string bizName, string categoryName, string counterName, string serviceName, string staffName, int durationMin, string status)
+        {
+            int catId = GetCategoryIdByName(categoryName);
+            bool isActive = string.Equals(status, "Active", StringComparison.OrdinalIgnoreCase);
+            string avgText = durationMin + " min";
+
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                if (counterId.HasValue && counterId.Value > 0)
+                {
+                    using (SqlCommand upd = new SqlCommand(
+                        "UPDATE dbo.Counter SET BusinessId=@bid, BusinessName=@bn, CategoryId=@cid, CategoryName=@cname, " +
+                        "CounterName=@cnm, ServiceName=@srv, StaffName=@stf, AvgTime=@avg, DurationMinutes=@dur, Status=@st, IsActive=@act " +
+                        "WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+                    {
+                        upd.Parameters.Add("@id", SqlDbType.Int).Value = counterId.Value;
+                        upd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        upd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        upd.Parameters.Add("@cid", SqlDbType.Int).Value = catId > 0 ? (object)catId : DBNull.Value;
+                        upd.Parameters.AddWithValue("@cname", (categoryName ?? string.Empty).Trim());
+                        upd.Parameters.AddWithValue("@cnm", (counterName ?? string.Empty).Trim());
+                        upd.Parameters.AddWithValue("@srv", (serviceName ?? string.Empty).Trim());
+                        upd.Parameters.AddWithValue("@stf", (staffName ?? string.Empty).Trim());
+                        upd.Parameters.AddWithValue("@avg", avgText);
+                        upd.Parameters.Add("@dur", SqlDbType.Int).Value = durationMin > 0 ? durationMin : 15;
+                        upd.Parameters.AddWithValue("@st", isActive ? "Active" : "Inactive");
+                        upd.Parameters.Add("@act", SqlDbType.Bit).Value = isActive;
+                        upd.ExecuteNonQuery();
+                    }
+                }
+                else
+                {
+                    using (SqlCommand ins = new SqlCommand(
+                        "INSERT INTO dbo.Counter(BusinessName, CounterName, ServiceName, StaffName, AvgTime, Status, BusinessId, CategoryId, CategoryName, DurationMinutes, IsActive) " +
+                        "VALUES(@bn, @cnm, @srv, @stf, @avg, @st, @bid, @cid, @cname, @dur, @act)", con))
+                    {
+                        ins.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@cnm", (counterName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@srv", (serviceName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@stf", (staffName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@avg", avgText);
+                        ins.Parameters.AddWithValue("@st", isActive ? "Active" : "Inactive");
+                        ins.Parameters.Add("@bid", SqlDbType.Int).Value = bizId > 0 ? (object)bizId : DBNull.Value;
+                        ins.Parameters.Add("@cid", SqlDbType.Int).Value = catId > 0 ? (object)catId : DBNull.Value;
+                        ins.Parameters.AddWithValue("@cname", (categoryName ?? string.Empty).Trim());
+                        ins.Parameters.Add("@dur", SqlDbType.Int).Value = durationMin > 0 ? durationMin : 15;
+                        ins.Parameters.Add("@act", SqlDbType.Bit).Value = isActive;
+                        ins.ExecuteNonQuery();
+                    }
+                }
+            }
+        }
+
+        public bool ToggleCounterStatusOwned(int counterId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE dbo.Counter SET Status = CASE WHEN Status='Active' THEN 'Inactive' ELSE 'Active' END, " +
+                "IsActive = CASE WHEN Status='Active' THEN 0 ELSE 1 END " +
+                "WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = counterId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        public bool DeleteCounterOwned(int counterId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Counter WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = counterId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Business Crowd Management
+        // ------------------------------------------------------------------
+
+        public DataSet GetCrowdByBusiness(int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Crowd WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
+        }
+
+        public DataRow GetCrowdByIdOwned(int crowdId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 * FROM dbo.Crowd WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = crowdId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 ? ds.Tables[0].Rows[0] : null;
+            }
+        }
+
+        public string ComputeCrowdLevel(int occupancy, int maxCapacity)
+        {
+            int lowPct = 50;
+            int highPct = 80;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 LowCrowdMaxPct, ModerateCrowdMaxPct FROM dbo.Settings ORDER BY Id ASC", con))
+            {
+                con.Open();
+                using (SqlDataReader r = cmd.ExecuteReader())
+                {
+                    if (r.Read())
+                    {
+                        lowPct = Convert.ToInt32(r["LowCrowdMaxPct"]);
+                        highPct = Convert.ToInt32(r["ModerateCrowdMaxPct"]);
+                    }
+                }
+            }
+
+            if (occupancy < 0) occupancy = 0;
+            if (maxCapacity <= 0) maxCapacity = 1;
+            double pct = (occupancy * 100.0) / maxCapacity;
+            if (pct >= highPct) return "High";
+            if (pct >= lowPct) return "Moderate";
+            return "Low";
+        }
+
+        public void SaveCrowdOwned(int? crowdId, int bizId, string bizName, int occ, int cap)
+        {
+            string level = ComputeCrowdLevel(occ, cap);
+            string updatedTime = DateTime.Now.ToString("hh:mm tt");
+
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+                if (crowdId.HasValue && crowdId.Value > 0)
+                {
+                    using (SqlCommand upd = new SqlCommand(
+                        "UPDATE dbo.Crowd SET BusinessId=@bid, BusinessName=@bn, CurrentOccupancy=@occ, MaxCapacity=@cap, CrowdLevel=@lvl, UpdatedTime=@tm " +
+                        "WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+                    {
+                        upd.Parameters.Add("@id", SqlDbType.Int).Value = crowdId.Value;
+                        upd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        upd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        upd.Parameters.AddWithValue("@occ", occ.ToString());
+                        upd.Parameters.AddWithValue("@cap", cap.ToString());
+                        upd.Parameters.AddWithValue("@lvl", level);
+                        upd.Parameters.AddWithValue("@tm", updatedTime);
+                        upd.ExecuteNonQuery();
+                    }
+                }
+                else
+                {
+                    using (SqlCommand ins = new SqlCommand(
+                        "INSERT INTO dbo.Crowd(BusinessName, CurrentOccupancy, MaxCapacity, CrowdLevel, UpdatedTime, BusinessId) " +
+                        "VALUES(@bn, @occ, @cap, @lvl, @tm, @bid)", con))
+                    {
+                        ins.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                        ins.Parameters.AddWithValue("@occ", occ.ToString());
+                        ins.Parameters.AddWithValue("@cap", cap.ToString());
+                        ins.Parameters.AddWithValue("@lvl", level);
+                        ins.Parameters.AddWithValue("@tm", updatedTime);
+                        ins.Parameters.Add("@bid", SqlDbType.Int).Value = bizId > 0 ? (object)bizId : DBNull.Value;
+                        ins.ExecuteNonQuery();
+                    }
+                }
+            }
+        }
+
+        public bool DeleteCrowdOwned(int crowdId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Crowd WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = crowdId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Business Reviews
+        // ------------------------------------------------------------------
+
+        public DataSet GetReviewsByBusiness(int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT * FROM dbo.Review WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
+        }
+
+        public DataRow GetReviewByIdOwned(int reviewId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT TOP 1 * FROM dbo.Review WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = reviewId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0 ? ds.Tables[0].Rows[0] : null;
+            }
+        }
+
+        public bool ReplyToReviewOwned(int reviewId, int bizId, string bizName, string replyText)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "UPDATE dbo.Review SET Reply=@rpl WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = reviewId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                cmd.Parameters.AddWithValue("@rpl", (replyText ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        public bool DeleteReviewOwned(int reviewId, int bizId, string bizName)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Review WHERE Id=@id AND (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)))", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = reviewId;
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                cmd.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Business Reports, Analytics & Category Comparison
+        // ------------------------------------------------------------------
+
+        public DataSet GetAnalyticsBundle(int bizId, string bizName, string categoryName, DateTime? fromDate, DateTime? toDate)
+        {
+            DataSet bundle = new DataSet();
+            DateTime start = fromDate.HasValue ? fromDate.Value.Date : DateTime.Today.AddDays(-30);
+            DateTime end = toDate.HasValue ? toDate.Value.Date.AddDays(1) : DateTime.Today.AddDays(1);
+
+            using (SqlConnection con = new SqlConnection(s))
+            {
+                con.Open();
+
+                // Table 0: Tokens inside range (for stats, online vs walk-in, wait time, daily/monthly)
+                using (SqlCommand c0 = new SqlCommand(
+                    "SELECT Id, TokenNumber, CustomerName, ServiceName, Status, ISNULL(QueueType,'Online') AS QueueType, " +
+                    "JoinedTime, ISNULL(CreatedAt, GETDATE()) AS CreatedAt, ServingStartedAt, CompletedAt " +
+                    "FROM dbo.Queue " +
+                    "WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) " +
+                    "AND ISNULL(CreatedAt, GETDATE()) >= @start AND ISNULL(CreatedAt, GETDATE()) < @end " +
+                    "ORDER BY Id DESC", con))
+                using (SqlDataAdapter da0 = new SqlDataAdapter(c0))
+                {
+                    c0.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c0.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    c0.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
+                    c0.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
+                    DataTable dtTokens = new DataTable("Tokens");
+                    da0.Fill(dtTokens);
+                    bundle.Tables.Add(dtTokens);
+                }
+
+                // Table 1: Counters count & durations
+                using (SqlCommand c1 = new SqlCommand(
+                    "SELECT Id, CounterName, ServiceName, ISNULL(DurationMinutes, 15) AS DurationMinutes, Status FROM dbo.Counter " +
+                    "WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))", con))
+                using (SqlDataAdapter da1 = new SqlDataAdapter(c1))
+                {
+                    c1.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c1.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    DataTable dtCnt = new DataTable("Counters");
+                    da1.Fill(dtCnt);
+                    bundle.Tables.Add(dtCnt);
+                }
+
+                // Table 2: Reviews
+                using (SqlCommand c2 = new SqlCommand(
+                    "SELECT Rating FROM dbo.Review WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))", con))
+                using (SqlDataAdapter da2 = new SqlDataAdapter(c2))
+                {
+                    c2.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c2.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    DataTable dtRev = new DataTable("Reviews");
+                    da2.Fill(dtRev);
+                    bundle.Tables.Add(dtRev);
+                }
+
+                // Table 3: Latest Crowd
+                using (SqlCommand c3 = new SqlCommand(
+                    "SELECT TOP 1 CrowdLevel, CurrentOccupancy, MaxCapacity FROM dbo.Crowd " +
+                    "WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
+                using (SqlDataAdapter da3 = new SqlDataAdapter(c3))
+                {
+                    c3.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    c3.Parameters.AddWithValue("@bn", (bizName ?? string.Empty).Trim());
+                    DataTable dtCrd = new DataTable("Crowd");
+                    da3.Fill(dtCrd);
+                    bundle.Tables.Add(dtCrd);
+                }
+
+                // Table 4: Category-wise comparison benchmarks across active businesses in same category
+                using (SqlCommand c4 = new SqlCommand(
+                    "SELECT b.BusinessName, b.Category, b.Capacity, " +
+                    "ISNULL((SELECT COUNT(*) FROM dbo.Queue q WHERE (q.BusinessId=b.Id OR q.BusinessName=b.BusinessName)), 0) AS TotalTokens, " +
+                    "ISNULL((SELECT COUNT(*) FROM dbo.Queue q WHERE (q.BusinessId=b.Id OR q.BusinessName=b.BusinessName) AND q.Status='Waiting'), 0) AS WaitingTokens, " +
+                    "ISNULL((SELECT AVG(TRY_CAST(r.Rating AS FLOAT)) FROM dbo.Review r WHERE (r.BusinessId=b.Id OR r.BusinessName=b.BusinessName)), 0) AS AvgRating " +
+                    "FROM dbo.Business b WHERE b.Status='Active' AND (@cat='' OR LOWER(LTRIM(RTRIM(b.Category)))=LOWER(@cat)) " +
+                    "ORDER BY TotalTokens DESC", con))
+                using (SqlDataAdapter da4 = new SqlDataAdapter(c4))
+                {
+                    c4.Parameters.AddWithValue("@cat", (categoryName ?? string.Empty).Trim());
+                    DataTable dtCat = new DataTable("CategoryCompare");
+                    da4.Fill(dtCat);
+                    bundle.Tables.Add(dtCat);
+                }
+            }
+
+            return bundle;
+        }
+
+        // ------------------------------------------------------------------
+        // Helpers
+        // ------------------------------------------------------------------
+
+        private string GetTokenPrefix()
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 TokenPrefix FROM dbo.Settings ORDER BY Id ASC", con))
+            {
+                con.Open();
+                object res = cmd.ExecuteScalar();
+                string pfx = res != null && res != DBNull.Value ? res.ToString().Trim() : "T-";
+                return string.IsNullOrEmpty(pfx) ? "T-" : pfx;
+            }
+        }
+
+        private void NotifyCustomerIfOnline(string customerName, string tokenNo, string bizName, string srvName, string status)
+        {
+            if (string.IsNullOrWhiteSpace(customerName)) return;
+            notification_bl notif = new notification_bl();
+            string tp = (status == "Serving" || status == "Completed") ? "success" : "info";
+            notif.insert(
+                "user",
+                customerName,
+                "Queue Status: " + status,
+                "Your Token " + tokenNo + " at " + bizName + " (" + srvName + ") is now " + status + ".",
+                tp);
+        }
+
+        private DataSet Query(string sql)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
     }
 }

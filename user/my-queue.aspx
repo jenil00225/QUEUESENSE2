@@ -41,7 +41,7 @@
             </div>
             <div>
               <label class="qs-label">Visitor Name</label>
-              <asp:TextBox ID="txtcnm" runat="server" placeholder="Enter your name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtcnm" runat="server" ReadOnly="true" CssClass="qs-input bg-slate-50"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Service / Counter</label>
@@ -94,14 +94,21 @@
                 <asp:TemplateField HeaderText="Booked Time">
                   <ItemStyle CssClass="tabular-nums text-slate-500" />
                   <ItemTemplate>
-                    <asp:Label ID="Label5" runat="server" Text='<%# Eval("JoinedTime") %>'></asp:Label>
+                    <asp:Label ID="Label5" runat="server" Text='<%# HttpUtility.HtmlEncode(Eval("JoinedTime").ToString()) %>'></asp:Label>
+                  </ItemTemplate>
+                </asp:TemplateField>
+
+                <asp:TemplateField HeaderText="Position / Est. Wait">
+                  <ItemStyle CssClass="tabular-nums text-slate-700 font-medium" />
+                  <ItemTemplate>
+                    <%# Eval("Status").ToString() == "Waiting" ? ("#" + Eval("QueuePosition") + " (~" + Eval("EstWaitMinutes") + " min)") : "-" %>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
-                    <span class='<%# Eval("Status").ToString() == "Serving" ? "qs-badge badge-crowd-low" : (Eval("Status").ToString() == "Completed" ? "qs-badge bg-blue-50 text-blue-700 border border-blue-200" : "qs-badge badge-crowd-moderate") %>'>
-                      <%# Eval("Status") %>
+                    <span class='<%# Eval("Status").ToString() == "Serving" ? "qs-badge badge-crowd-low" : (Eval("Status").ToString() == "Completed" ? "qs-badge bg-blue-50 text-blue-700 border border-blue-200" : (Eval("Status").ToString() == "Cancelled" || Eval("Status").ToString() == "Skipped" ? "qs-badge badge-crowd-high" : "qs-badge badge-crowd-moderate")) %>'>
+                      <%# HttpUtility.HtmlEncode(Eval("Status").ToString()) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -110,8 +117,8 @@
                   <HeaderStyle CssClass="text-right" />
                   <ItemStyle CssClass="text-right whitespace-nowrap space-x-1.5" />
                   <ItemTemplate>
-                    <asp:LinkButton ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' CssClass="qs-btn qs-btn-outline py-1 px-2.5 text-xs">Edit</asp:LinkButton>
-                    <asp:LinkButton ID="btnDelete" runat="server" CommandName="cmd_dlt" CommandArgument='<%# Eval("Id") %>' CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2.5 text-xs" OnClientClick="return confirm('Cancel this queue token?');">Cancel</asp:LinkButton>
+                    <asp:LinkButton ID="btnEdit" runat="server" CommandName="cmd_edt" CommandArgument='<%# Eval("Id") %>' Visible='<%# Eval("Status").ToString() == "Waiting" %>' CssClass="qs-btn qs-btn-outline py-1 px-2.5 text-xs">Edit</asp:LinkButton>
+                    <asp:LinkButton ID="btnDelete" runat="server" CommandName="cmd_cancel" CommandArgument='<%# Eval("Id") %>' Visible='<%# Eval("Status").ToString() == "Waiting" %>' CssClass="qs-btn bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 py-1 px-2.5 text-xs" OnClientClick="return confirm('Cancel this waiting queue token?');">Cancel</asp:LinkButton>
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>

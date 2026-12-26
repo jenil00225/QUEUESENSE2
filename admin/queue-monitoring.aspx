@@ -27,6 +27,7 @@
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
         <asp:Label ID="lblReportMsg" runat="server" Visible="false" CssClass="block px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"></asp:Label>
+        <asp:Label ID="lblMsg" runat="server" Visible="false" CssClass="block p-3 rounded-lg text-xs font-medium border"></asp:Label>
 
         <!-- Token Control Form -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
@@ -38,19 +39,19 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
             <div>
               <label class="qs-label">Token #</label>
-              <asp:TextBox ID="txttkn" runat="server" placeholder="e.g. T-105" CssClass="qs-input qs-mono"></asp:TextBox>
+              <asp:TextBox ID="txttkn" runat="server" MaxLength="30" placeholder="e.g. T-105" CssClass="qs-input qs-mono"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Customer Name</label>
-              <asp:TextBox ID="txtcnm" runat="server" placeholder="Customer name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtcnm" runat="server" MaxLength="100" placeholder="Customer name" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Business Name</label>
-              <asp:TextBox ID="txtbnm" runat="server" placeholder="Business name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtbnm" runat="server" MaxLength="150" placeholder="Business name" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Service</label>
-              <asp:TextBox ID="txtsrv" runat="server" placeholder="Service name" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtsrv" runat="server" MaxLength="120" placeholder="Service name" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Status</label>
@@ -59,19 +60,38 @@
                 <asp:ListItem Value="Serving">Serving</asp:ListItem>
                 <asp:ListItem Value="Completed">Completed</asp:ListItem>
                 <asp:ListItem Value="Skipped">Skipped</asp:ListItem>
+                <asp:ListItem Value="Cancelled">Cancelled</asp:ListItem>
               </asp:DropDownList>
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center gap-2">
             <asp:Button ID="Button1" runat="server" Text="Save Token" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+            <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
           </div>
         </div>
 
         <!-- Queue Tokens Table -->
         <div class="qs-panel overflow-hidden">
-          <div class="px-5 py-4 border-b border-slate-200">
-            <h3 class="text-sm font-bold text-slate-900">All Queue Tokens</h3>
+          <div class="px-5 py-4 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <h3 class="text-sm font-bold text-slate-900">All Online &amp; Walk-in Queue Tokens</h3>
+            <div class="flex flex-wrap items-center gap-2">
+              <asp:TextBox ID="txtSearch" runat="server" placeholder="Search token, customer, business..." CssClass="qs-input py-1.5 text-xs w-44 sm:w-52"></asp:TextBox>
+              <asp:DropDownList ID="ddlFilterType" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilter_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs">
+                <asp:ListItem Value="All" Text="All Channels"></asp:ListItem>
+                <asp:ListItem Value="Online" Text="Online"></asp:ListItem>
+                <asp:ListItem Value="Walk-in" Text="Walk-in"></asp:ListItem>
+              </asp:DropDownList>
+              <asp:DropDownList ID="ddlFilterStatus" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilter_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs">
+                <asp:ListItem Value="All" Text="All Statuses"></asp:ListItem>
+                <asp:ListItem Value="Waiting" Text="Waiting"></asp:ListItem>
+                <asp:ListItem Value="Serving" Text="Serving"></asp:ListItem>
+                <asp:ListItem Value="Completed" Text="Completed"></asp:ListItem>
+                <asp:ListItem Value="Skipped" Text="Skipped"></asp:ListItem>
+                <asp:ListItem Value="Cancelled" Text="Cancelled"></asp:ListItem>
+              </asp:DropDownList>
+              <asp:Button ID="btnFilter" runat="server" Text="Filter" OnClick="btnFilter_Click" CssClass="qs-btn qs-btn-indigo py-1.5 px-3 text-xs" />
+            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -87,40 +107,48 @@
                 <asp:TemplateField HeaderText="Token #">
                   <ItemStyle CssClass="font-bold text-indigo-600 qs-mono" />
                   <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("TokenNumber") %>'></asp:Label>
+                    <asp:Label ID="Label2" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("TokenNumber")) %>'></asp:Label>
+                  </ItemTemplate>
+                </asp:TemplateField>
+
+                <asp:TemplateField HeaderText="Channel">
+                  <ItemTemplate>
+                    <span class='<%# Eval("QueueTypeDisplay").ToString() == "Walk-in" ? "qs-badge bg-amber-50 text-amber-800 border border-amber-200" : "qs-badge bg-indigo-50 text-indigo-700 border border-indigo-200" %>'>
+                      <%# QueueSense.app_security.SafeText(Eval("QueueTypeDisplay")) %>
+                    </span>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Customer">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("CustomerName") %>'></asp:Label>
+                    <asp:Label ID="Label3" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("CustomerName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Business">
                   <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("BusinessName") %>'></asp:Label>
+                    <asp:Label ID="Label4" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("BusinessName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Service">
                   <ItemTemplate>
-                    <asp:Label ID="Label5" runat="server" Text='<%# Eval("ServiceName") %>'></asp:Label>
+                    <asp:Label ID="Label5" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("ServiceName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Time">
                   <ItemStyle CssClass="text-slate-500 tabular-nums" />
                   <ItemTemplate>
-                    <asp:Label ID="Label6" runat="server" Text='<%# Eval("JoinedTime") %>'></asp:Label>
+                    <asp:Label ID="Label6" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("JoinedTime")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
-                    <span class='<%# Eval("Status").ToString() == "Serving" ? "qs-badge badge-crowd-low" : (Eval("Status").ToString() == "Completed" ? "qs-badge bg-blue-50 text-blue-700 border border-blue-200" : "qs-badge badge-crowd-moderate") %>'>
-                      <%# Eval("Status") %>
+                    <span class='<%# Eval("Status").ToString() == "Serving" ? "qs-badge badge-crowd-low" : (Eval("Status").ToString() == "Completed" ? "qs-badge bg-blue-50 text-blue-700 border border-blue-200" : (Eval("Status").ToString() == "Cancelled" || Eval("Status").ToString() == "Skipped" ? "qs-badge badge-crowd-high" : "qs-badge badge-crowd-moderate")) %>'>
+                      <%# QueueSense.app_security.SafeText(Eval("Status")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -134,6 +162,11 @@
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>
+              <EmptyDataTemplate>
+                <div class="py-10 text-center text-slate-500 text-xs">
+                  No queue tokens match the selected filter.
+                </div>
+              </EmptyDataTemplate>
             </asp:GridView>
           </div>
         </div>
@@ -157,21 +190,21 @@
                 <asp:TemplateField HeaderText="Business">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="lblCBiz" runat="server" Text='<%# Eval("BusinessName") %>'></asp:Label>
+                    <asp:Label ID="lblCBiz" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("BusinessName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Occupancy / Capacity">
                   <ItemStyle CssClass="font-medium text-slate-800 tabular-nums" />
                   <ItemTemplate>
-                    <span><%# Eval("CurrentOccupancy") %> / <%# Eval("MaxCapacity") %></span>
+                    <span><%# QueueSense.app_security.SafeText(Eval("CurrentOccupancy")) %> / <%# QueueSense.app_security.SafeText(Eval("MaxCapacity")) %></span>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Crowd Level">
                   <ItemTemplate>
                     <span class='<%# Eval("CrowdLevel").ToString() == "Low" ? "qs-badge badge-crowd-low" : (Eval("CrowdLevel").ToString() == "High" ? "qs-badge badge-crowd-high" : "qs-badge badge-crowd-moderate") %>'>
-                      <%# Eval("CrowdLevel") %>
+                      <%# QueueSense.app_security.SafeText(Eval("CrowdLevel")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -179,7 +212,7 @@
                 <asp:TemplateField HeaderText="Updated">
                   <ItemStyle CssClass="text-slate-500 tabular-nums" />
                   <ItemTemplate>
-                    <asp:Label ID="lblCTm" runat="server" Text='<%# Eval("UpdatedTime") %>'></asp:Label>
+                    <asp:Label ID="lblCTm" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("UpdatedTime")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
               </Columns>

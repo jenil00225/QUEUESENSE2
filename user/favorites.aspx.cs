@@ -13,6 +13,11 @@ namespace QueueSense.User
         favorite_bl fav;
         DataSet ds;
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             if (!IsPostBack)
@@ -21,16 +26,10 @@ namespace QueueSense.User
             }
         }
 
-        string getUserEmail()
-        {
-            return Session["unm"] != null ? Session["unm"].ToString() : (Session["name"] != null ? Session["name"].ToString() : "");
-        }
-
         void fillFavorites()
         {
             fav = new favorite_bl();
-            fav.getcon();
-            ds = fav.selectByUser(getUserEmail());
+            ds = fav.selectByUser(app_security.GetSessionString("unm"));
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
             {
@@ -52,8 +51,7 @@ namespace QueueSense.User
             {
                 int favId = Convert.ToInt32(e.CommandArgument);
                 fav = new favorite_bl();
-                fav.getcon();
-                fav.deleteById(favId);
+                fav.deleteByIdOwned(favId, app_security.GetSessionString("unm"));
                 fillFavorites();
             }
         }

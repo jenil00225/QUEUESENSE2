@@ -1,5 +1,4 @@
 ﻿using System;
-using System.Data;
 using System.Web.UI;
 using System.Web.UI.WebControls;
 
@@ -9,6 +8,11 @@ namespace QueueSense.User
     {
         protected global::System.Web.UI.WebControls.GridView GridView1;
         queue_bl q;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
@@ -20,17 +24,10 @@ namespace QueueSense.User
 
         void fillGrid()
         {
-            string uName = Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
+            int uid = app_security.GetSessionId("uid");
+            string uName = app_security.GetSessionString("name");
             q = new queue_bl();
-            q.getcon();
-            if (uName != "")
-            {
-                GridView1.DataSource = q.selectbyUser(uName);
-            }
-            else
-            {
-                GridView1.DataSource = null;
-            }
+            GridView1.DataSource = q.selectbyUserOwned(uid, uName);
             GridView1.DataBind();
         }
     }

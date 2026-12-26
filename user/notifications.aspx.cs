@@ -14,6 +14,11 @@ namespace QueueSense.User
         notification_bl notif;
         DataSet ds;
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             startcon();
@@ -26,18 +31,12 @@ namespace QueueSense.User
         void startcon()
         {
             notif = new notification_bl();
-            notif.getcon();
-        }
-
-        string getUserKey()
-        {
-            return Session["name"] != null ? Session["name"].ToString() : (Session["unm"] != null ? Session["unm"].ToString() : "");
         }
 
         void fillNotifications()
         {
             startcon();
-            string uName = getUserKey();
+            string uName = app_security.GetSessionString("name");
             ds = notif.selectbyRecipient("user", uName);
 
             if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
@@ -53,14 +52,13 @@ namespace QueueSense.User
                 pnlEmpty.Visible = true;
             }
 
-            int unread = notif.getUnreadCount("user", uName);
-            lblUnread.Text = unread + " Unread";
+            lblUnread.Text = notif.getUnreadCount("user", uName) + " Unread";
         }
 
         protected void btnMarkAll_Click(object sender, EventArgs e)
         {
             startcon();
-            notif.markAllRead("user", getUserKey());
+            notif.markAllRead("user", app_security.GetSessionString("name"));
             fillNotifications();
         }
 
@@ -68,13 +66,14 @@ namespace QueueSense.User
         {
             startcon();
             int id = Convert.ToInt32(e.CommandArgument);
+            string uName = app_security.GetSessionString("name");
             if (e.CommandName == "cmd_read")
             {
-                notif.markRead(id);
+                notif.markReadOwned(id, "user", uName);
             }
             else if (e.CommandName == "cmd_del")
             {
-                notif.delete(id);
+                notif.deleteOwned(id, "user", uName);
             }
             fillNotifications();
         }

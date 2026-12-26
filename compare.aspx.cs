@@ -62,6 +62,11 @@ namespace QueueSense
             public double CompositeScore { get; set; }
         }
 
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
+
         protected void Page_Load(object sender, EventArgs e)
         {
             var master = this.Master as SiteMaster;

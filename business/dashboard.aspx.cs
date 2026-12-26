@@ -19,20 +19,21 @@ namespace QueueSense.Business
         protected global::System.Web.UI.WebControls.GridView GridViewNotifs;
 
         business_bl emp;
-        queue_bl q;
-        counter_bl cnt;
-        crowd_bl crd;
-        notification_bl notif;
         DataSet ds;
+
+        protected void Page_Init(object sender, EventArgs e)
+        {
+            app_security.ApplyCsrfProtection(this);
+        }
 
         protected void Page_Load(object sender, EventArgs e)
         {
-            if (Session["unm"] != null)
+            emp = new business_bl();
+            int bid = app_security.GetSessionId("bid");
+            if (bid > 0)
             {
-                emp = new business_bl();
-                emp.getcon();
-                ds = emp.selectbyEmail(Session["unm"].ToString());
-                if (ds.Tables[0].Rows.Count > 0)
+                ds = emp.selectbyId(bid);
+                if (ds.Tables.Count > 0 && ds.Tables[0].Rows.Count > 0)
                 {
                     Session["name"] = ds.Tables[0].Rows[0]["BusinessName"].ToString();
                     Session["cat"] = ds.Tables[0].Rows[0]["Category"].ToString();
@@ -47,11 +48,10 @@ namespace QueueSense.Business
 
         void loadDashboard()
         {
-            string bnm = Session["name"] != null ? Session["name"].ToString() : "";
+            int bid = app_security.GetSessionId("bid");
+            string bnm = app_security.GetSessionString("name");
 
-            q = new queue_bl();
-            q.getcon();
-            ds = (bnm != "") ? q.selectbyBusiness(bnm) : q.select();
+            ds = emp.GetQueuesByBusiness(bid, bnm);
 
             int waiting = 0;
             int serving = 0;
@@ -92,7 +92,13 @@ namespace QueueSense.Business
             lblServing.Text = serving.ToString();
             lblCompleted.Text = completed.ToString();
 
-            if (servingToken != "")
+            bool isPaused = emp.IsQueuePaused(bid);
+            if (isPaused)
+            {
+                lblNowServing.Text = "Queue Currently Paused";
+                lblNowServingSub.Text = "New bookings are paused. Resume your queue in Queue Desk when ready.";
+            }
+            else if (servingToken != "")
             {
                 lblNowServing.Text = "Now Serving Token " + servingToken;
                 lblNowServingSub.Text = "Customer: " + servingCustomer + " | Service: " + servingService;
@@ -100,22 +106,18 @@ namespace QueueSense.Business
             else if (waiting > 0)
             {
                 lblNowServing.Text = waiting + " Token(s) Waiting";
-                lblNowServingSub.Text = "Open Queue Management to start serving the next token.";
+                lblNowServingSub.Text = "Open Queue Desk to call the next waiting visitor.";
             }
             else
             {
                 lblNowServing.Text = "No Active Tokens Yet";
-                lblNowServingSub.Text = "Tokens booked for your facility appear automatically in Queue Management.";
+                lblNowServingSub.Text = "Tokens booked for your facility appear automatically in Queue Desk.";
             }
 
-            cnt = new counter_bl();
-            cnt.getcon();
-            DataSet dsCnt = (bnm != "") ? cnt.selectbyBusiness(bnm) : cnt.select();
+            DataSet dsCnt = emp.GetCountersByBusiness(bid, bnm);
             lblCounters.Text = (dsCnt.Tables.Count > 0) ? dsCnt.Tables[0].Rows.Count.ToString() : "0";
 
-            crd = new crowd_bl();
-            crd.getcon();
-            DataSet dsCrd = (bnm != "") ? crd.selectbyBusiness(bnm) : crd.select();
+            DataSet dsCrd = emp.GetCrowdByBusiness(bid, bnm);
             if (dsCrd.Tables.Count > 0 && dsCrd.Tables[0].Rows.Count > 0)
             {
                 lblCrowdLevel.Text = dsCrd.Tables[0].Rows[0]["CrowdLevel"].ToString();
@@ -130,20 +132,15 @@ namespace QueueSense.Business
 
         void loadNotifications(string bnm)
         {
-            notif = new notification_bl();
-            notif.getcon();
-            DataSet dsN = notif.selectbyRecipient("business", bnm);
-            GridViewNotifs.DataSource = dsN;
+            GridViewNotifs.DataSource = emp.GetBusinessNotifications(bnm);
             GridViewNotifs.DataBind();
-            lblUnreadNotifs.Text = notif.getUnreadCount("business", bnm) + " Unread";
+            lblUnreadNotifs.Text = emp.GetBusinessUnreadNotificationCount(bnm) + " Unread";
         }
 
         protected void btnMarkAllNotifs_Click(object sender, EventArgs e)
         {
-            string bnm = Session["name"] != null ? Session["name"].ToString() : "";
-            notif = new notification_bl();
-            notif.getcon();
-            notif.markAllRead("business", bnm);
+            string bnm = app_security.GetSessionString("name");
+            emp.MarkAllBusinessNotificationsRead(bnm);
             loadNotifications(bnm);
         }
     }

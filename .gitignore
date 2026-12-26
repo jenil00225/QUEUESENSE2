@@ -8,6 +8,10 @@ obj/
 *.sln.docstates
 *.cache
 
+# Local Database Backups & Secrets
+Database/backups/
+Web.Secrets.config
+
 # SAP Crystal Reports generated viewer client assets
 aspnet_client/
 

@@ -27,6 +27,7 @@
 
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
         <asp:Label ID="lblReportMsg" runat="server" Visible="false" CssClass="block px-4 py-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium"></asp:Label>
+        <asp:Label ID="lblMsg" runat="server" Visible="false" CssClass="block p-3 rounded-lg text-xs font-medium border"></asp:Label>
 
         <!-- Category Form -->
         <div class="qs-panel p-5 sm:p-6 space-y-4">
@@ -38,15 +39,15 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div>
               <label class="qs-label">Category Name</label>
-              <asp:TextBox ID="txtnm" runat="server" placeholder="e.g. Dental Clinics" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txtnm" runat="server" MaxLength="100" placeholder="e.g. Dental Clinics" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Icon / Emoji</label>
-              <asp:TextBox ID="txticon" runat="server" placeholder="e.g. &#127973;" CssClass="qs-input"></asp:TextBox>
+              <asp:TextBox ID="txticon" runat="server" MaxLength="20" placeholder="e.g. &#127973;" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Default Capacity</label>
-              <asp:TextBox ID="txtcap" runat="server" placeholder="e.g. 25" CssClass="qs-input tabular-nums"></asp:TextBox>
+              <asp:TextBox ID="txtcap" runat="server" MaxLength="10" placeholder="e.g. 25" CssClass="qs-input tabular-nums"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Status</label>
@@ -57,8 +58,9 @@
             </div>
           </div>
 
-          <div class="pt-1">
+          <div class="pt-1 flex flex-wrap items-center gap-2">
             <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+            <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
           </div>
         </div>
 
@@ -81,28 +83,28 @@
                 <asp:TemplateField HeaderText="Category Name">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <asp:Label ID="Label2" runat="server" Text='<%# Eval("CategoryName") %>'></asp:Label>
+                    <asp:Label ID="Label2" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("CategoryName")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Icon">
                   <ItemStyle CssClass="text-xl" />
                   <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# Eval("Icon") %>'></asp:Label>
+                    <asp:Label ID="Label3" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Icon")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Default Capacity">
                   <ItemStyle CssClass="tabular-nums text-slate-700" />
                   <ItemTemplate>
-                    <asp:Label ID="Label4" runat="server" Text='<%# Eval("Capacity") %>'></asp:Label>
+                    <asp:Label ID="Label4" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Capacity")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
                 <asp:TemplateField HeaderText="Status">
                   <ItemTemplate>
                     <span class='<%# Eval("Status").ToString() == "Active" ? "qs-badge badge-crowd-low" : "qs-badge badge-crowd-high" %>'>
-                      <%# Eval("Status") %>
+                      <%# QueueSense.app_security.SafeText(Eval("Status")) %>
                     </span>
                   </ItemTemplate>
                 </asp:TemplateField>
@@ -126,6 +128,63 @@
               <EmptyDataTemplate>
                 <div class="py-10 text-center text-slate-500 text-xs">
                   No service categories found yet. Add one using the form above.
+                </div>
+              </EmptyDataTemplate>
+            </asp:GridView>
+          </div>
+        </div>
+
+        <!-- Category-Wise Business & Queue Performance Comparison -->
+        <div class="qs-panel overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200">
+            <h3 class="text-sm font-bold text-slate-900">Category-Wise Business &amp; Performance Comparison</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Live aggregated businesses, queue bookings, and average review rating per sector</p>
+          </div>
+
+          <div class="overflow-x-auto">
+            <asp:GridView ID="GridViewCategoryPerf" runat="server" AutoGenerateColumns="False" GridLines="None" CssClass="qs-table">
+              <Columns>
+                <asp:TemplateField HeaderText="Category">
+                  <ItemStyle CssClass="font-semibold text-slate-900" />
+                  <ItemTemplate>
+                    <span><%# QueueSense.app_security.SafeText(Eval("Icon")) %> <%# QueueSense.app_security.SafeText(Eval("CategoryName")) %></span>
+                  </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Businesses">
+                  <ItemStyle CssClass="tabular-nums font-medium text-slate-800" />
+                  <ItemTemplate>
+                    <%# Eval("BusinessCount") %>
+                  </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Total Bookings">
+                  <ItemStyle CssClass="tabular-nums font-semibold text-indigo-700" />
+                  <ItemTemplate>
+                    <%# Eval("TotalBookings") %>
+                  </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Avg Rating">
+                  <ItemStyle CssClass="tabular-nums text-amber-700 font-semibold" />
+                  <ItemTemplate>
+                    <%# Convert.ToDouble(Eval("AvgRating")).ToString("0.0") %> ★
+                  </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Default Capacity">
+                  <ItemStyle CssClass="tabular-nums text-slate-600" />
+                  <ItemTemplate>
+                    <%# QueueSense.app_security.SafeText(Eval("Capacity")) %>
+                  </ItemTemplate>
+                </asp:TemplateField>
+                <asp:TemplateField HeaderText="Status">
+                  <ItemTemplate>
+                    <span class='<%# Eval("Status").ToString() == "Active" ? "qs-badge badge-crowd-low" : "qs-badge badge-crowd-high" %>'>
+                      <%# QueueSense.app_security.SafeText(Eval("Status")) %>
+                    </span>
+                  </ItemTemplate>
+                </asp:TemplateField>
+              </Columns>
+              <EmptyDataTemplate>
+                <div class="py-8 text-center text-slate-500 text-xs">
+                  No category performance data available yet.
                 </div>
               </EmptyDataTemplate>
             </asp:GridView>

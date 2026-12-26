@@ -1,51 +1,63 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Web;
-using System.Data.SqlClient;
-using System.Data;
 using System.Configuration;
+using System.Data;
+using System.Data.SqlClient;
 
 namespace QueueSense
 {
     public class favorite_bl
     {
-        SqlConnection con;
-        SqlCommand cmd;
-        SqlDataAdapter da;
-        DataSet ds;
-
-        string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
+        private readonly string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
 
         public SqlConnection getcon()
         {
-            con = new SqlConnection(s);
+            SqlConnection con = new SqlConnection(s);
             con.Open();
             return con;
         }
 
-        public void insert(string userEmail, int bizId)
+        public void insert(string userEmail, int bizId, int? userId = null)
         {
-            string safeEmail = (userEmail ?? "").Replace("'", "''");
-            if (!isFavorite(userEmail, bizId))
+            if (isFavorite(userEmail, bizId)) return;
+            using (SqlConnection con = new SqlConnection(s))
             {
-                cmd = new SqlCommand(
-                    "INSERT INTO Favorites(UserEmail, BusinessId) VALUES('" + safeEmail + "', '" + bizId + "')", con);
-                cmd.ExecuteNonQuery();
+                con.Open();
+                int resolvedUid = userId ?? 0;
+                if (resolvedUid <= 0 && !string.IsNullOrWhiteSpace(userEmail))
+                {
+                    using (SqlCommand u = new SqlCommand("SELECT TOP 1 Id FROM dbo.Register WHERE LOWER(LTRIM(RTRIM(Email)))=LOWER(@em)", con))
+                    {
+                        u.Parameters.AddWithValue("@em", userEmail.Trim());
+                        object res = u.ExecuteScalar();
+                        if (res != null && res != DBNull.Value) resolvedUid = Convert.ToInt32(res);
+                    }
+                }
+
+                using (SqlCommand cmd = new SqlCommand(
+                    "INSERT INTO dbo.Favorites(UserEmail, BusinessId, UserId) VALUES(@em, @bid, @uid)", con))
+                {
+                    cmd.Parameters.AddWithValue("@em", (userEmail ?? string.Empty).Trim());
+                    cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                    cmd.Parameters.Add("@uid", SqlDbType.Int).Value = resolvedUid > 0 ? (object)resolvedUid : DBNull.Value;
+                    cmd.ExecuteNonQuery();
+                }
             }
         }
 
         public bool isFavorite(string userEmail, int bizId)
         {
-            string safeEmail = (userEmail ?? "").Replace("'", "''");
-            da = new SqlDataAdapter(
-                "select COUNT(*) from Favorites where LTRIM(RTRIM(LOWER(UserEmail)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and BusinessId='" + bizId + "'", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return Convert.ToInt32(ds.Tables[0].Rows[0][0]) > 0;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "SELECT COUNT(*) FROM dbo.Favorites WHERE LOWER(LTRIM(RTRIM(UserEmail)))=LOWER(@em) AND BusinessId=@bid", con))
+            {
+                cmd.Parameters.AddWithValue("@em", (userEmail ?? string.Empty).Trim());
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                con.Open();
+                return Convert.ToInt32(cmd.ExecuteScalar()) > 0;
+            }
         }
 
-        public void toggle(string userEmail, int bizId)
+        public void toggle(string userEmail, int bizId, int? userId = null)
         {
             if (isFavorite(userEmail, bizId))
             {
@@ -53,37 +65,64 @@ namespace QueueSense
             }
             else
             {
-                insert(userEmail, bizId);
+                insert(userEmail, bizId, userId);
             }
         }
 
         public DataSet selectByUser(string userEmail)
         {
-            string safeEmail = (userEmail ?? "").Replace("'", "''");
-            da = new SqlDataAdapter(
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
                 "SELECT f.Id AS FavId, b.*, ISNULL(c.Icon, '') AS CatIcon " +
-                "FROM Favorites f " +
-                "INNER JOIN Business b ON f.BusinessId = b.Id " +
-                "LEFT JOIN Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
-                "WHERE LTRIM(RTRIM(LOWER(f.UserEmail)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) AND b.Status='Active' " +
-                "ORDER BY f.Id DESC", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+                "FROM dbo.Favorites f " +
+                "INNER JOIN dbo.Business b ON f.BusinessId = b.Id " +
+                "LEFT JOIN dbo.Category c ON (b.CatId = c.Id OR LTRIM(RTRIM(LOWER(b.Category))) = LTRIM(RTRIM(LOWER(c.CategoryName)))) " +
+                "WHERE LOWER(LTRIM(RTRIM(f.UserEmail)))=LOWER(@em) AND b.Status='Active' " +
+                "ORDER BY f.Id DESC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                cmd.Parameters.AddWithValue("@em", (userEmail ?? string.Empty).Trim());
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public void delete(string userEmail, int bizId)
         {
-            string safeEmail = (userEmail ?? "").Replace("'", "''");
-            cmd = new SqlCommand(
-                "delete from Favorites where LTRIM(RTRIM(LOWER(UserEmail)))=LTRIM(RTRIM(LOWER('" + safeEmail + "'))) and BusinessId='" + bizId + "'", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Favorites WHERE LOWER(LTRIM(RTRIM(UserEmail)))=LOWER(@em) AND BusinessId=@bid", con))
+            {
+                cmd.Parameters.AddWithValue("@em", (userEmail ?? string.Empty).Trim());
+                cmd.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
         }
 
         public void deleteById(int favId)
         {
-            cmd = new SqlCommand("delete from Favorites where Id='" + favId + "'", con);
-            cmd.ExecuteNonQuery();
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("DELETE FROM dbo.Favorites WHERE Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = favId;
+                con.Open();
+                cmd.ExecuteNonQuery();
+            }
+        }
+
+        public bool deleteByIdOwned(int favId, string userEmail)
+        {
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand(
+                "DELETE FROM dbo.Favorites WHERE Id=@id AND LOWER(LTRIM(RTRIM(UserEmail)))=LOWER(@em)", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = favId;
+                cmd.Parameters.AddWithValue("@em", (userEmail ?? string.Empty).Trim());
+                con.Open();
+                return cmd.ExecuteNonQuery() > 0;
+            }
         }
     }
 }

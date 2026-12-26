@@ -1,58 +1,66 @@
 using System;
+using System.Configuration;
 using System.Data;
 using System.Data.SqlClient;
-using System.Configuration;
 
 namespace QueueSense
 {
     public class settings_bl
     {
-        SqlConnection con;
-        SqlCommand cmd;
-        SqlDataAdapter da;
-        DataSet ds;
-
-        string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
+        private readonly string s = ConfigurationManager.ConnectionStrings["db"].ConnectionString;
 
         public SqlConnection getcon()
         {
-            con = new SqlConnection(s);
+            SqlConnection con = new SqlConnection(s);
             con.Open();
             return con;
         }
 
         public DataSet select()
         {
-            da = new SqlDataAdapter("select TOP 1 * from Settings order by Id asc", con);
-            ds = new DataSet();
-            da.Fill(ds);
-            return ds;
+            using (SqlConnection con = new SqlConnection(s))
+            using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 * FROM dbo.Settings ORDER BY Id ASC", con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                DataSet ds = new DataSet();
+                da.Fill(ds);
+                return ds;
+            }
         }
 
         public void update(string platformName, string supportEmail, int lowPct, int modPct, string tokenPrefix, bool autoNotif, bool allowReg)
         {
-            string pnm = (platformName ?? "QueueSense").Replace("'", "''");
-            string eml = (supportEmail ?? "admin@queuesense.io").Replace("'", "''");
-            string pfx = (tokenPrefix ?? "T-").Replace("'", "''");
-            int an = autoNotif ? 1 : 0;
-            int ar = allowReg ? 1 : 0;
+            string pnm = string.IsNullOrWhiteSpace(platformName) ? "QueueSense" : platformName.Trim();
+            string eml = string.IsNullOrWhiteSpace(supportEmail) ? "admin@queuesense.io" : supportEmail.Trim();
+            string pfx = string.IsNullOrWhiteSpace(tokenPrefix) ? "T-" : tokenPrefix.Trim();
 
-            DataSet existing = select();
-            if (existing.Tables.Count > 0 && existing.Tables[0].Rows.Count > 0)
+            using (SqlConnection con = new SqlConnection(s))
             {
-                int id = Convert.ToInt32(existing.Tables[0].Rows[0]["Id"]);
-                cmd = new SqlCommand(
-                    "UPDATE Settings SET PlatformName='" + pnm + "', SupportEmail='" + eml + "', LowCrowdMaxPct='" + lowPct +
-                    "', ModerateCrowdMaxPct='" + modPct + "', TokenPrefix='" + pfx + "', AutoNotifications=" + an +
-                    ", AllowRegistrations=" + ar + ", UpdatedAt=GETDATE() WHERE Id='" + id + "'", con);
+                con.Open();
+                int existingId = 0;
+                using (SqlCommand chk = new SqlCommand("SELECT TOP 1 Id FROM dbo.Settings ORDER BY Id ASC", con))
+                {
+                    object res = chk.ExecuteScalar();
+                    if (res != null && res != DBNull.Value) existingId = Convert.ToInt32(res);
+                }
+
+                string sql = existingId > 0
+                    ? "UPDATE dbo.Settings SET PlatformName=@pnm, SupportEmail=@eml, LowCrowdMaxPct=@low, ModerateCrowdMaxPct=@mod, TokenPrefix=@pfx, AutoNotifications=@an, AllowRegistrations=@ar, UpdatedAt=GETDATE() WHERE Id=@id"
+                    : "INSERT INTO dbo.Settings(PlatformName, SupportEmail, LowCrowdMaxPct, ModerateCrowdMaxPct, TokenPrefix, AutoNotifications, AllowRegistrations) VALUES(@pnm, @eml, @low, @mod, @pfx, @an, @ar)";
+
+                using (SqlCommand cmd = new SqlCommand(sql, con))
+                {
+                    if (existingId > 0) cmd.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
+                    cmd.Parameters.AddWithValue("@pnm", pnm);
+                    cmd.Parameters.AddWithValue("@eml", eml);
+                    cmd.Parameters.Add("@low", SqlDbType.Int).Value = lowPct;
+                    cmd.Parameters.Add("@mod", SqlDbType.Int).Value = modPct;
+                    cmd.Parameters.AddWithValue("@pfx", pfx);
+                    cmd.Parameters.Add("@an", SqlDbType.Bit).Value = autoNotif;
+                    cmd.Parameters.Add("@ar", SqlDbType.Bit).Value = allowReg;
+                    cmd.ExecuteNonQuery();
+                }
             }
-            else
-            {
-                cmd = new SqlCommand(
-                    "INSERT INTO Settings(PlatformName, SupportEmail, LowCrowdMaxPct, ModerateCrowdMaxPct, TokenPrefix, AutoNotifications, AllowRegistrations) VALUES('" +
-                    pnm + "', '" + eml + "', '" + lowPct + "', '" + modPct + "', '" + pfx + "', " + an + ", " + ar + ")", con);
-            }
-            cmd.ExecuteNonQuery();
         }
 
         public void resetDefaults()

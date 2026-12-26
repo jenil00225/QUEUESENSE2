@@ -263,6 +263,36 @@
           </div>
         </div>
 
+        <!-- Activity & Security Audit Logs -->
+        <div class="qs-panel overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+            <div>
+              <h3 class="text-sm sm:text-base font-bold text-slate-900">Recent Activity &amp; Security Audit Logs</h3>
+              <p class="text-xs text-slate-500">Latest 100 security, authentication, approval, and administrative changes stored in dbo.AuditLogs</p>
+            </div>
+            <asp:Button ID="btnRefreshAudit" runat="server" Text="Refresh Logs" OnClick="btnRefreshAudit_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs shrink-0" />
+          </div>
+
+          <div class="overflow-x-auto">
+            <asp:GridView ID="GridViewAuditLogs" runat="server" AutoGenerateColumns="False" GridLines="None" CssClass="qs-table">
+              <Columns>
+                <asp:BoundField DataField="CreatedAt" HeaderText="Timestamp (UTC)" DataFormatString="{0:dd MMM HH:mm}" ItemStyle-CssClass="qs-mono text-xs text-slate-500 whitespace-nowrap" />
+                <asp:BoundField DataField="ActorRole" HeaderText="Role" ItemStyle-CssClass="font-semibold text-xs text-indigo-700" />
+                <asp:BoundField DataField="ActorEmail" HeaderText="Actor" ItemStyle-CssClass="text-xs text-slate-700" />
+                <asp:BoundField DataField="Action" HeaderText="Action" ItemStyle-CssClass="qs-mono text-xs font-semibold text-slate-900" />
+                <asp:BoundField DataField="TargetEntity" HeaderText="Entity" ItemStyle-CssClass="text-xs text-slate-600" />
+                <asp:BoundField DataField="TargetId" HeaderText="Target" ItemStyle-CssClass="qs-mono text-xs text-slate-500" />
+                <asp:BoundField DataField="Details" HeaderText="Details" ItemStyle-CssClass="text-xs text-slate-600 max-w-sm" />
+              </Columns>
+              <EmptyDataTemplate>
+                <div class="py-8 text-center text-slate-500 text-xs">
+                  No audit events recorded yet.
+                </div>
+              </EmptyDataTemplate>
+            </asp:GridView>
+          </div>
+        </div>
+
       </main>
     </div>
   </form>
