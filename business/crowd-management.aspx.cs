@@ -93,13 +93,7 @@ namespace QueueSense.Business
 
         protected void Button1_Click(object sender, EventArgs e)
         {
-            int occ, cap;
-            if (!int.TryParse((txtocc.Text ?? "").Trim(), out occ) || occ < 0)
-            {
-                lblMsg.Text = "Please enter a valid occupancy (0 or greater).";
-                lblMsg.ForeColor = System.Drawing.Color.Red;
-                return;
-            }
+            int cap;
             if (!int.TryParse((txtcap.Text ?? "").Trim(), out cap) || cap <= 0)
             {
                 lblMsg.Text = "Please enter a valid max capacity (greater than 0).";
@@ -109,13 +103,17 @@ namespace QueueSense.Business
 
             int bid = app_security.GetSessionId("bid");
             string bnm = app_security.GetSessionString("name");
+            // Always derive occupancy from live active tokens (read-only)
+            int occ = emp.GetLiveOccupancyCount(bid, bnm);
+            txtocc.Text = occ.ToString();
+
             int? editId = (Button1.Text == "Update Crowd" && ViewState["id"] != null)
                 ? (int?)Convert.ToInt32(ViewState["id"])
                 : null;
 
             emp.SaveCrowdOwned(editId, bid, bnm, occ, cap);
             lblMsg.ForeColor = System.Drawing.Color.Teal;
-            lblMsg.Text = editId.HasValue ? "Crowd occupancy updated." : "Crowd occupancy broadcasted.";
+            lblMsg.Text = editId.HasValue ? "Crowd capacity updated." : "Crowd occupancy broadcasted.";
             Button1.Text = "Broadcast Crowd Status";
             clear();
             fillGrid();

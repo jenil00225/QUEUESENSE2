@@ -35,8 +35,8 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
-              <label class="qs-label">Current Occupancy</label>
-              <asp:TextBox ID="txtocc" runat="server" placeholder="e.g. 18" CssClass="qs-input tabular-nums"></asp:TextBox>
+              <label class="qs-label">Current Occupancy (Auto)</label>
+              <asp:TextBox ID="txtocc" runat="server" ReadOnly="true" placeholder="Auto-calculated" CssClass="qs-input tabular-nums bg-slate-50 text-slate-600 cursor-not-allowed"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Max Capacity</label>
