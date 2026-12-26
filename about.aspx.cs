@@ -15,12 +15,6 @@ namespace QueueSense
         protected global::System.Web.UI.WebControls.Label lblP1Desc;
         protected global::System.Web.UI.WebControls.Label lblP2Title;
         protected global::System.Web.UI.WebControls.Label lblP2Desc;
-        protected global::System.Web.UI.WebControls.Label lblP3Title;
-        protected global::System.Web.UI.WebControls.Label lblP3Desc;
-        protected global::System.Web.UI.WebControls.Label lblProjTitle;
-        protected global::System.Web.UI.WebControls.Label lblProjGuide;
-        protected global::System.Web.UI.WebControls.Label lblDepartment;
-        protected global::System.Web.UI.WebControls.Label lblTechStack;
 
         admin_bl cms;
 
@@ -49,12 +43,6 @@ namespace QueueSense
                 lblP1Desc.Text = HttpUtility.HtmlEncode(r["Pillar1Desc"].ToString());
                 lblP2Title.Text = HttpUtility.HtmlEncode(r["Pillar2Title"].ToString());
                 lblP2Desc.Text = HttpUtility.HtmlEncode(r["Pillar2Desc"].ToString());
-                lblP3Title.Text = HttpUtility.HtmlEncode(r["Pillar3Title"].ToString());
-                lblP3Desc.Text = HttpUtility.HtmlEncode(r["Pillar3Desc"].ToString());
-                lblProjTitle.Text = HttpUtility.HtmlEncode(r["ProjectTitle"].ToString());
-                lblProjGuide.Text = HttpUtility.HtmlEncode(r["ProjectGuide"].ToString());
-                lblDepartment.Text = HttpUtility.HtmlEncode(r["Department"].ToString());
-                lblTechStack.Text = HttpUtility.HtmlEncode(r["TechStack"].ToString());
             }
         }
     }

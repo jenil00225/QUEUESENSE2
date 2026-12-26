@@ -20,7 +20,7 @@
           <p class="text-xs font-semibold uppercase tracking-wider text-blue-600 mb-1">Venue Comparison</p>
           <h1 class="text-2xl sm:text-3xl font-bold text-slate-900">Compare Businesses Side by Side</h1>
           <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Select 2 or 3 active businesses below to compare waiting time, distance, crowd level, and customer ratings.
+            Choose a category and select 2 or 3 active businesses within it to compare waiting time, distance, crowd level, and customer ratings.
           </p>
         </div>
 

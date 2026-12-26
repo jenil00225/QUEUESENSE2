@@ -83,16 +83,22 @@ namespace QueueSense
         {
             try
             {
-                user_bl usr = new user_bl();
-                DataSet ds = usr.GetActiveCategories();
                 ddlCategory.Items.Clear();
-                ddlCategory.Items.Add(new ListItem("All Categories", "all"));
-                if (ds.Tables.Count > 0)
+                using (SqlConnection con = new SqlConnection(connStr))
+                using (SqlCommand cmd = new SqlCommand(
+                    "SELECT DISTINCT LTRIM(RTRIM(Category)) AS CategoryName " +
+                    "FROM dbo.Business " +
+                    "WHERE Status = 'Active' AND LTRIM(RTRIM(ISNULL(Category, ''))) <> '' " +
+                    "ORDER BY CategoryName", con))
                 {
-                    for (int i = 0; i < ds.Tables[0].Rows.Count; i++)
+                    con.Open();
+                    using (SqlDataReader r = cmd.ExecuteReader())
                     {
-                        string cnm = ds.Tables[0].Rows[i]["CategoryName"].ToString();
-                        ddlCategory.Items.Add(new ListItem(cnm, cnm));
+                        while (r.Read())
+                        {
+                            string cnm = r["CategoryName"].ToString();
+                            ddlCategory.Items.Add(new ListItem(cnm, cnm));
+                        }
                     }
                 }
             }
@@ -105,8 +111,7 @@ namespace QueueSense
         protected void ddlCategory_SelectedIndexChanged(object sender, EventArgs e)
         {
             pnlServerMsg.Visible = false;
-            HashSet<int> selectedIds = GetSelectedIdsFromCards();
-            LoadSelectionCards(selectedIds);
+            LoadSelectionCards(new HashSet<int>());
             pnlComparison.Visible = false;
             hfCompareActive.Value = "0";
         }
@@ -149,6 +154,18 @@ namespace QueueSense
                     hfCompareActive.Value = "0";
                     ShowServerError("Could not load at least 2 active businesses from the database.");
                     return;
+                }
+
+                string firstCat = (items[0].Category ?? "").Trim();
+                for (int i = 1; i < items.Count; i++)
+                {
+                    if (!string.Equals(firstCat, (items[i].Category ?? "").Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        pnlComparison.Visible = false;
+                        hfCompareActive.Value = "0";
+                        ShowServerError("Please compare businesses within the same category only.");
+                        return;
+                    }
                 }
 
                 RenderComparisonAndRecommendation(items);
