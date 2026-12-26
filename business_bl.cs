@@ -320,6 +320,30 @@ namespace QueueSense
             return true;
         }
 
+        // Simple ADO.NET helper: fetch stored password hash for a business
+        public string selectBusinessPassword(int id)
+        {
+            using (SqlConnection con = getcon())
+            using (SqlCommand cmd = new SqlCommand("select top 1 Password from dbo.Business where Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                object res = cmd.ExecuteScalar();
+                return res != null && res != DBNull.Value ? res.ToString() : null;
+            }
+        }
+
+        // Simple ADO.NET helper: update password hash for a business
+        public int updateBusinessPassword(int id, string newHash)
+        {
+            using (SqlConnection con = getcon())
+            using (SqlCommand cmd = new SqlCommand("update dbo.Business set Password=@pw where Id=@id", con))
+            {
+                cmd.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                cmd.Parameters.AddWithValue("@pw", newHash);
+                return cmd.ExecuteNonQuery();
+            }
+        }
+
         public bool ChangeBusinessPassword(
             int bizId,
             string currentPlainPassword,
@@ -327,38 +351,17 @@ namespace QueueSense
             string confirmPlainPassword,
             out string errorMsg)
         {
-            errorMsg = string.Empty;
+            errorMsg = "";
 
-            if (bizId <= 0)
-            {
-                errorMsg = "Session expired. Please sign in again.";
-                return false;
-            }
-            if (string.IsNullOrEmpty(currentPlainPassword))
-            {
-                errorMsg = "Please enter your current password.";
-                return false;
-            }
-            if (string.IsNullOrEmpty(newPlainPassword))
-            {
-                errorMsg = "Please enter a new password.";
-                return false;
-            }
-            if (!string.Equals(newPlainPassword, confirmPlainPassword, StringComparison.Ordinal))
-            {
-                errorMsg = "New password and confirm password do not match.";
-                return false;
-            }
-            if (newPlainPassword.Length < 8)
-            {
-                errorMsg = "New password must be at least 8 characters long.";
-                return false;
-            }
+            if (bizId <= 0) { errorMsg = "Session expired. Please sign in again."; return false; }
+            if (string.IsNullOrEmpty(currentPlainPassword)) { errorMsg = "Please enter your current password."; return false; }
+            if (string.IsNullOrEmpty(newPlainPassword)) { errorMsg = "Please enter a new password."; return false; }
+            if (newPlainPassword != confirmPlainPassword) { errorMsg = "New password and confirm password do not match."; return false; }
+            if (newPlainPassword.Length < 8) { errorMsg = "New password must be at least 8 characters long."; return false; }
 
             bool hasUpper = false, hasLower = false, hasDigit = false;
-            for (int i = 0; i < newPlainPassword.Length; i++)
+            foreach (char ch in newPlainPassword)
             {
-                char ch = newPlainPassword[i];
                 if (char.IsUpper(ch)) hasUpper = true;
                 else if (char.IsLower(ch)) hasLower = true;
                 else if (char.IsDigit(ch)) hasDigit = true;
@@ -368,7 +371,7 @@ namespace QueueSense
                 errorMsg = "New password must contain at least one uppercase letter, one lowercase letter, and one number.";
                 return false;
             }
-            if (string.Equals(currentPlainPassword, newPlainPassword, StringComparison.Ordinal))
+            if (currentPlainPassword == newPlainPassword)
             {
                 errorMsg = "New password must be different from your current password.";
                 return false;
@@ -376,21 +379,8 @@ namespace QueueSense
 
             try
             {
-                string storedHash;
-                using (SqlConnection con = new SqlConnection(s))
-                using (SqlCommand cmd = new SqlCommand("SELECT TOP 1 Password FROM dbo.Business WHERE Id=@id", con))
-                {
-                    cmd.Parameters.Add("@id", SqlDbType.Int).Value = bizId;
-                    con.Open();
-                    object res = cmd.ExecuteScalar();
-                    if (res == null || res == DBNull.Value)
-                    {
-                        errorMsg = "Business account not found.";
-                        return false;
-                    }
-                    storedHash = res.ToString();
-                }
-
+                string storedHash = selectBusinessPassword(bizId);
+                if (storedHash == null) { errorMsg = "Business account not found."; return false; }
                 if (!app_security.VerifyPassword(currentPlainPassword, storedHash))
                 {
                     errorMsg = "Current password is incorrect.";
@@ -398,30 +388,16 @@ namespace QueueSense
                 }
 
                 string newHash = app_security.HashPassword(newPlainPassword);
-                using (SqlConnection con = new SqlConnection(s))
-                using (SqlCommand cmd = new SqlCommand("UPDATE dbo.Business SET Password=@pw WHERE Id=@id", con))
+                if (updateBusinessPassword(bizId, newHash) <= 0)
                 {
-                    cmd.Parameters.Add("@id", SqlDbType.Int).Value = bizId;
-                    cmd.Parameters.AddWithValue("@pw", newHash);
-                    con.Open();
-                    int affected = cmd.ExecuteNonQuery();
-                    if (affected <= 0)
-                    {
-                        errorMsg = "Unable to update password. Please try again.";
-                        return false;
-                    }
+                    errorMsg = "Unable to update password. Please try again.";
+                    return false;
                 }
-
                 return true;
             }
             catch (SqlException)
             {
                 errorMsg = "A database error occurred while updating your password. Please try again later.";
-                return false;
-            }
-            catch (Exception)
-            {
-                errorMsg = "An unexpected error occurred while updating your password. Please try again later.";
                 return false;
             }
         }
@@ -1135,135 +1111,102 @@ namespace QueueSense
         // Business Reports, Analytics & Category Comparison
         // ------------------------------------------------------------------
 
+        // Simple ADO.NET analytics helper: fetch DataTable with parameterized SqlDataAdapter
+        private DataTable fillTable(SqlConnection con, string tableName, string sql, Action<SqlCommand> addParams)
+        {
+            using (SqlCommand cmd = new SqlCommand(sql, con))
+            using (SqlDataAdapter da = new SqlDataAdapter(cmd))
+            {
+                if (addParams != null) addParams(cmd);
+                DataTable dt = new DataTable(tableName);
+                da.Fill(dt);
+                return dt;
+            }
+        }
+
         public DataSet GetAnalyticsBundle(int bizId, string bizName, string categoryName, DateTime? fromDate, DateTime? toDate)
         {
-            DataSet bundle = new DataSet();
+            DataSet ds = new DataSet();
             DateTime start = fromDate.HasValue ? fromDate.Value.Date : DateTime.Today.AddDays(-30);
             DateTime end = toDate.HasValue ? toDate.Value.Date.AddDays(1) : DateTime.Today.AddDays(1);
-            string normName = (bizName ?? string.Empty).Trim();
+            string bn = (bizName ?? "").Trim();
+            string cat = (categoryName ?? "").Trim();
 
-            using (SqlConnection con = new SqlConnection(s))
+            using (SqlConnection con = getcon())
             {
-                con.Open();
+                ds.Tables.Add(fillTable(con, "Tokens",
+                    "select Id, TokenNumber, CustomerName, ServiceName, Status, isnull(QueueType,'Online') as QueueType, " +
+                    "JoinedTime, isnull(CreatedAt, getdate()) as CreatedAt, ServingStartedAt, CompletedAt " +
+                    "from dbo.Queue where (BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn))) " +
+                    "and isnull(CreatedAt, getdate()) >= @start and isnull(CreatedAt, getdate()) < @end order by Id desc",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                        c.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
+                        c.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
+                    }));
 
-                // Table 0: Tokens inside range (for KPIs, online vs walk-in, wait time, service table, recent activity)
-                using (SqlCommand c0 = new SqlCommand(
-                    "SELECT Id, TokenNumber, CustomerName, ServiceName, Status, ISNULL(QueueType,'Online') AS QueueType, " +
-                    "JoinedTime, ISNULL(CreatedAt, GETDATE()) AS CreatedAt, ServingStartedAt, CompletedAt " +
-                    "FROM dbo.Queue " +
-                    "WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) " +
-                    "AND ISNULL(CreatedAt, GETDATE()) >= @start AND ISNULL(CreatedAt, GETDATE()) < @end " +
-                    "ORDER BY Id DESC", con))
-                using (SqlDataAdapter da0 = new SqlDataAdapter(c0))
-                {
-                    c0.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c0.Parameters.AddWithValue("@bn", normName);
-                    c0.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
-                    c0.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
-                    DataTable dtTokens = new DataTable("Tokens");
-                    da0.Fill(dtTokens);
-                    bundle.Tables.Add(dtTokens);
-                }
+                ds.Tables.Add(fillTable(con, "Counters",
+                    "select Id, CounterName, ServiceName, isnull(DurationMinutes, 15) as DurationMinutes, Status from dbo.Counter " +
+                    "where BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn))",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                    }));
 
-                // Table 1: Counters & Services
-                using (SqlCommand c1 = new SqlCommand(
-                    "SELECT Id, CounterName, ServiceName, ISNULL(DurationMinutes, 15) AS DurationMinutes, Status FROM dbo.Counter " +
-                    "WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))", con))
-                using (SqlDataAdapter da1 = new SqlDataAdapter(c1))
-                {
-                    c1.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c1.Parameters.AddWithValue("@bn", normName);
-                    DataTable dtCnt = new DataTable("Counters");
-                    da1.Fill(dtCnt);
-                    bundle.Tables.Add(dtCnt);
-                }
+                ds.Tables.Add(fillTable(con, "Reviews",
+                    "select Rating from dbo.Review where BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn))",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                    }));
 
-                // Table 2: Reviews
-                using (SqlCommand c2 = new SqlCommand(
-                    "SELECT Rating FROM dbo.Review WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))", con))
-                using (SqlDataAdapter da2 = new SqlDataAdapter(c2))
-                {
-                    c2.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c2.Parameters.AddWithValue("@bn", normName);
-                    DataTable dtRev = new DataTable("Reviews");
-                    da2.Fill(dtRev);
-                    bundle.Tables.Add(dtRev);
-                }
+                ds.Tables.Add(fillTable(con, "Crowd",
+                    "select top 1 CrowdLevel, CurrentOccupancy, MaxCapacity from dbo.Crowd " +
+                    "where BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn)) order by Id desc",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                    }));
 
-                // Table 3: Latest Crowd
-                using (SqlCommand c3 = new SqlCommand(
-                    "SELECT TOP 1 CrowdLevel, CurrentOccupancy, MaxCapacity FROM dbo.Crowd " +
-                    "WHERE BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn)) ORDER BY Id DESC", con))
-                using (SqlDataAdapter da3 = new SqlDataAdapter(c3))
-                {
-                    c3.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c3.Parameters.AddWithValue("@bn", normName);
-                    DataTable dtCrd = new DataTable("Crowd");
-                    da3.Fill(dtCrd);
-                    bundle.Tables.Add(dtCrd);
-                }
+                ds.Tables.Add(fillTable(con, "CategoryCompare",
+                    "select b.BusinessName, b.Category, b.Capacity, " +
+                    "isnull((select count(*) from dbo.Queue q where (q.BusinessId=b.Id or (q.BusinessId is null and q.BusinessName=b.BusinessName))), 0) as TotalTokens, " +
+                    "isnull((select count(*) from dbo.Queue q where (q.BusinessId=b.Id or (q.BusinessId is null and q.BusinessName=b.BusinessName)) and q.Status='Waiting'), 0) as WaitingTokens, " +
+                    "(select avg(try_cast(r.Rating as float)) from dbo.Review r where (r.BusinessId=b.Id or (r.BusinessId is null and r.BusinessName=b.BusinessName))) as AvgRating, " +
+                    "(select count(*) from dbo.Review r where (r.BusinessId=b.Id or (r.BusinessId is null and r.BusinessName=b.BusinessName))) as ReviewCount " +
+                    "from dbo.Business b where b.Status='Active' and (@cat='' or lower(ltrim(rtrim(b.Category)))=lower(@cat)) order by TotalTokens desc",
+                    c => c.Parameters.AddWithValue("@cat", cat)));
 
-                // Table 4: Category-wise comparison benchmarks across active businesses in same category
-                using (SqlCommand c4 = new SqlCommand(
-                    "SELECT b.BusinessName, b.Category, b.Capacity, " +
-                    "ISNULL((SELECT COUNT(*) FROM dbo.Queue q WHERE (q.BusinessId=b.Id OR (q.BusinessId IS NULL AND q.BusinessName=b.BusinessName))), 0) AS TotalTokens, " +
-                    "ISNULL((SELECT COUNT(*) FROM dbo.Queue q WHERE (q.BusinessId=b.Id OR (q.BusinessId IS NULL AND q.BusinessName=b.BusinessName)) AND q.Status='Waiting'), 0) AS WaitingTokens, " +
-                    "(SELECT AVG(TRY_CAST(r.Rating AS FLOAT)) FROM dbo.Review r WHERE (r.BusinessId=b.Id OR (r.BusinessId IS NULL AND r.BusinessName=b.BusinessName))) AS AvgRating, " +
-                    "(SELECT COUNT(*) FROM dbo.Review r WHERE (r.BusinessId=b.Id OR (r.BusinessId IS NULL AND r.BusinessName=b.BusinessName))) AS ReviewCount " +
-                    "FROM dbo.Business b WHERE b.Status='Active' AND (@cat='' OR LOWER(LTRIM(RTRIM(b.Category)))=LOWER(@cat)) " +
-                    "ORDER BY TotalTokens DESC", con))
-                using (SqlDataAdapter da4 = new SqlDataAdapter(c4))
-                {
-                    c4.Parameters.AddWithValue("@cat", (categoryName ?? string.Empty).Trim());
-                    DataTable dtCat = new DataTable("CategoryCompare");
-                    da4.Fill(dtCat);
-                    bundle.Tables.Add(dtCat);
-                }
+                ds.Tables.Add(fillTable(con, "DailyStats",
+                    "select cast(isnull(CreatedAt, getdate()) as date) as StatDate, count(*) as TotalCount, " +
+                    "sum(case when Status='Completed' then 1 else 0 end) as CompletedCount, " +
+                    "sum(case when Status='Cancelled' then 1 else 0 end) as CancelledCount, " +
+                    "sum(case when Status='Waiting' then 1 else 0 end) as WaitingCount " +
+                    "from dbo.Queue where (BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn))) " +
+                    "and isnull(CreatedAt, getdate()) >= @start and isnull(CreatedAt, getdate()) < @end " +
+                    "group by cast(isnull(CreatedAt, getdate()) as date) order by StatDate asc",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                        c.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
+                        c.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
+                    }));
 
-                // Table 5: Daily Queue Statistics & Completion Trend (SQL aggregated)
-                using (SqlCommand c5 = new SqlCommand(
-                    "SELECT CAST(ISNULL(CreatedAt, GETDATE()) AS DATE) AS StatDate, " +
-                    "COUNT(*) AS TotalCount, " +
-                    "SUM(CASE WHEN Status='Completed' THEN 1 ELSE 0 END) AS CompletedCount, " +
-                    "SUM(CASE WHEN Status='Cancelled' THEN 1 ELSE 0 END) AS CancelledCount, " +
-                    "SUM(CASE WHEN Status='Waiting' THEN 1 ELSE 0 END) AS WaitingCount " +
-                    "FROM dbo.Queue " +
-                    "WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) " +
-                    "AND ISNULL(CreatedAt, GETDATE()) >= @start AND ISNULL(CreatedAt, GETDATE()) < @end " +
-                    "GROUP BY CAST(ISNULL(CreatedAt, GETDATE()) AS DATE) " +
-                    "ORDER BY StatDate ASC", con))
-                using (SqlDataAdapter da5 = new SqlDataAdapter(c5))
-                {
-                    c5.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c5.Parameters.AddWithValue("@bn", normName);
-                    c5.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
-                    c5.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
-                    DataTable dtDaily = new DataTable("DailyStats");
-                    da5.Fill(dtDaily);
-                    bundle.Tables.Add(dtDaily);
-                }
-
-                // Table 6: Peak Queue Hours (SQL aggregated)
-                using (SqlCommand c6 = new SqlCommand(
-                    "SELECT DATEPART(HOUR, ISNULL(CreatedAt, GETDATE())) AS HourOfDay, COUNT(*) AS TokenCount " +
-                    "FROM dbo.Queue " +
-                    "WHERE (BusinessId=@bid OR (BusinessId IS NULL AND LOWER(LTRIM(RTRIM(BusinessName)))=LOWER(@bn))) " +
-                    "AND ISNULL(CreatedAt, GETDATE()) >= @start AND ISNULL(CreatedAt, GETDATE()) < @end " +
-                    "GROUP BY DATEPART(HOUR, ISNULL(CreatedAt, GETDATE())) " +
-                    "ORDER BY HourOfDay ASC", con))
-                using (SqlDataAdapter da6 = new SqlDataAdapter(c6))
-                {
-                    c6.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
-                    c6.Parameters.AddWithValue("@bn", normName);
-                    c6.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
-                    c6.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
-                    DataTable dtHourly = new DataTable("HourlyStats");
-                    da6.Fill(dtHourly);
-                    bundle.Tables.Add(dtHourly);
-                }
+                ds.Tables.Add(fillTable(con, "HourlyStats",
+                    "select datepart(hour, isnull(CreatedAt, getdate())) as HourOfDay, count(*) as TokenCount " +
+                    "from dbo.Queue where (BusinessId=@bid or (BusinessId is null and lower(ltrim(rtrim(BusinessName)))=lower(@bn))) " +
+                    "and isnull(CreatedAt, getdate()) >= @start and isnull(CreatedAt, getdate()) < @end " +
+                    "group by datepart(hour, isnull(CreatedAt, getdate())) order by HourOfDay asc",
+                    c => {
+                        c.Parameters.Add("@bid", SqlDbType.Int).Value = bizId;
+                        c.Parameters.AddWithValue("@bn", bn);
+                        c.Parameters.Add("@start", SqlDbType.DateTime).Value = start;
+                        c.Parameters.Add("@end", SqlDbType.DateTime).Value = end;
+                    }));
             }
 
-            return bundle;
+            return ds;
         }
 
         // ------------------------------------------------------------------
