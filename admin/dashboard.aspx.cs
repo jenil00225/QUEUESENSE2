@@ -45,7 +45,7 @@ namespace QueueSense.Admin
             {
                 DataRow s = dsStats.Tables["Summary"].Rows[0];
                 lblTotalUsers.Text = s["GenuineUsers"].ToString();
-                lblDemoNote.Text = "Genuine users (" + s["DemoUsers"].ToString() + " demo excluded)";
+                lblDemoNote.Text = "Active accounts (" + s["DemoUsers"].ToString() + " inactive excluded)";
                 lblTotalBiz.Text = s["TotalBusinesses"].ToString();
                 lblPendingBiz.Text = s["PendingBusinesses"].ToString() + " Pending";
                 lblTotalCats.Text = s["ActiveCategories"].ToString();

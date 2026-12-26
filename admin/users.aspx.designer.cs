@@ -17,7 +17,6 @@ namespace QueueSense.Admin
         protected global::System.Web.UI.WebControls.FileUpload flpimg;
         protected global::System.Web.UI.WebControls.Button Button1;
         protected global::System.Web.UI.WebControls.Button btnCancelEdit;
-        protected global::System.Web.UI.WebControls.Button btnImportDummy;
         protected global::System.Web.UI.WebControls.Button btnDownloadReport;
         protected global::System.Web.UI.WebControls.TextBox txtSearch;
         protected global::System.Web.UI.WebControls.DropDownList ddlFilter;

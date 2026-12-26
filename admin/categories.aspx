@@ -36,14 +36,10 @@
             <p class="text-xs text-slate-500 mt-0.5">Add a new category or select Edit on any row below to update.</p>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <label class="qs-label">Category Name</label>
               <asp:TextBox ID="txtnm" runat="server" MaxLength="100" placeholder="e.g. Dental Clinics" CssClass="qs-input"></asp:TextBox>
-            </div>
-            <div>
-              <label class="qs-label">Icon / Emoji</label>
-              <asp:TextBox ID="txticon" runat="server" MaxLength="20" placeholder="e.g. &#127973;" CssClass="qs-input"></asp:TextBox>
             </div>
             <div>
               <label class="qs-label">Default Capacity</label>
@@ -84,13 +80,6 @@
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
                     <asp:Label ID="Label2" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("CategoryName")) %>'></asp:Label>
-                  </ItemTemplate>
-                </asp:TemplateField>
-
-                <asp:TemplateField HeaderText="Icon">
-                  <ItemStyle CssClass="text-xl" />
-                  <ItemTemplate>
-                    <asp:Label ID="Label3" runat="server" Text='<%# QueueSense.app_security.SafeText(Eval("Icon")) %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
@@ -147,7 +136,7 @@
                 <asp:TemplateField HeaderText="Category">
                   <ItemStyle CssClass="font-semibold text-slate-900" />
                   <ItemTemplate>
-                    <span><%# QueueSense.app_security.SafeText(Eval("Icon")) %> <%# QueueSense.app_security.SafeText(Eval("CategoryName")) %></span>
+                    <span><%# QueueSense.app_security.SafeText(Eval("CategoryName")) %></span>
                   </ItemTemplate>
                 </asp:TemplateField>
                 <asp:TemplateField HeaderText="Businesses">

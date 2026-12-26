@@ -150,21 +150,21 @@ namespace QueueSense
             using (SqlConnection con = new SqlConnection(s))
             using (SqlCommand cmd = new SqlCommand(
                 "SELECT Id, Name, Email, Phone, Image, ISNULL(IsActive,1) AS IsActive, ISNULL(IsDemo,0) AS IsDemo, CreatedAt, " +
-                "CASE WHEN ISNULL(IsDemo,0)=1 THEN 'Demo' WHEN ISNULL(IsActive,1)=1 THEN 'Active' ELSE 'Inactive' END AS AccountStatus " +
+                "CASE WHEN ISNULL(IsActive,1)=1 AND ISNULL(IsDemo,0)=0 THEN 'Active' ELSE 'Inactive' END AS AccountStatus " +
                 "FROM dbo.Register " +
                 "WHERE (@q='' OR Name LIKE '%' + @q + '%' OR Email LIKE '%' + @q + '%' OR Phone LIKE '%' + @q + '%') " +
                 "AND ( " +
+                "  (@mode IN ('Active','GenuineActive') AND ISNULL(IsDemo,0)=0 AND ISNULL(IsActive,1)=1) OR " +
+                "  (@mode IN ('Inactive','GenuineInactive') AND (ISNULL(IsActive,1)=0 OR ISNULL(IsDemo,0)=1)) OR " +
                 "  (@mode='GenuineAll' AND ISNULL(IsDemo,0)=0) OR " +
-                "  (@mode='GenuineActive' AND ISNULL(IsDemo,0)=0 AND ISNULL(IsActive,1)=1) OR " +
-                "  (@mode='GenuineInactive' AND ISNULL(IsDemo,0)=0 AND ISNULL(IsActive,1)=0) OR " +
                 "  (@mode='DemoOnly' AND ISNULL(IsDemo,0)=1) OR " +
                 "  (@mode='All') " +
                 ") " +
-                "ORDER BY Id DESC", con))
+                "ORDER BY CASE WHEN ISNULL(IsActive,1)=1 AND ISNULL(IsDemo,0)=0 THEN 0 ELSE 1 END, Id DESC", con))
             using (SqlDataAdapter da = new SqlDataAdapter(cmd))
             {
                 cmd.Parameters.AddWithValue("@q", (search ?? string.Empty).Trim());
-                cmd.Parameters.AddWithValue("@mode", string.IsNullOrWhiteSpace(mode) ? "GenuineAll" : mode);
+                cmd.Parameters.AddWithValue("@mode", string.IsNullOrWhiteSpace(mode) ? "All" : mode);
                 DataSet ds = new DataSet();
                 da.Fill(ds);
                 return ds;

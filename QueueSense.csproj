@@ -331,6 +331,7 @@
   <ItemGroup>
     <None Include="MY_CODING_STANDARD.md" />
     <None Include="Database\migrations\001_security_and_fk_upgrade.sql" />
+    <None Include="Database\migrations\002_seed_categories.sql" />
   </ItemGroup>
   <PropertyGroup>
     <VisualStudioVersion Condition="'$(VisualStudioVersion)' == ''">17.0</VisualStudioVersion>

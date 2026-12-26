@@ -20,7 +20,7 @@
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Users Directory</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Manage genuine users, activate/deactivate access, and import dev demo samples</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Manage visitor accounts, access status, and PDF reports</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
           <asp:Button ID="btnDownloadReport" runat="server" Text="Export PDF" OnClick="btnDownloadReport_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
@@ -61,17 +61,9 @@
             </div>
           </div>
 
-          <div class="pt-1 flex flex-wrap items-center justify-between gap-3">
-            <div class="flex items-center gap-2">
-              <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
-              <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
-            </div>
-
-            <!-- Dev-Only DummyJSON Import -->
-            <div class="flex flex-wrap items-center gap-2 border-t sm:border-t-0 pt-3 sm:pt-0 border-slate-100">
-              <span class="text-[11px] font-medium text-slate-500">Dev Seed (DummyJSON `limit=50`, `IsDemo=1`):</span>
-              <asp:Button ID="btnImportDummy" runat="server" Text="Import 50 Sample Users" OnClick="btnImportDummy_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
-            </div>
+          <div class="pt-1 flex flex-wrap items-center gap-2">
+            <asp:Button ID="Button1" runat="server" Text="Save" OnClick="Button1_Click" CssClass="qs-btn qs-btn-indigo text-xs px-5 py-2.5" />
+            <asp:Button ID="btnCancelEdit" runat="server" Text="Cancel Edit" Visible="false" OnClick="btnCancelEdit_Click" CssClass="qs-btn qs-btn-outline text-xs px-4 py-2.5" />
           </div>
         </div>
 
@@ -82,11 +74,9 @@
             <div class="flex flex-wrap items-center gap-2">
               <asp:TextBox ID="txtSearch" runat="server" placeholder="Search name, email, phone..." CssClass="qs-input py-1.5 text-xs w-48 sm:w-56"></asp:TextBox>
               <asp:DropDownList ID="ddlFilter" runat="server" AutoPostBack="true" OnSelectedIndexChanged="ddlFilter_SelectedIndexChanged" CssClass="qs-select w-auto py-1.5 text-xs">
-                <asp:ListItem Value="GenuineAll" Text="Genuine Users"></asp:ListItem>
-                <asp:ListItem Value="GenuineActive" Text="Active Genuine"></asp:ListItem>
-                <asp:ListItem Value="GenuineInactive" Text="Inactive Genuine"></asp:ListItem>
-                <asp:ListItem Value="DemoOnly" Text="Demo Records (IsDemo=1)"></asp:ListItem>
-                <asp:ListItem Value="All" Text="All Records"></asp:ListItem>
+                <asp:ListItem Value="All" Text="All Users"></asp:ListItem>
+                <asp:ListItem Value="Active" Text="Active Users"></asp:ListItem>
+                <asp:ListItem Value="Inactive" Text="Inactive Users"></asp:ListItem>
               </asp:DropDownList>
               <asp:Button ID="btnSearch" runat="server" Text="Filter" OnClick="btnSearch_Click" CssClass="qs-btn qs-btn-indigo py-1.5 px-3 text-xs" />
             </div>
@@ -124,7 +114,7 @@
 
                 <asp:TemplateField HeaderText="Account Status">
                   <ItemTemplate>
-                    <span class='<%# Eval("AccountStatus").ToString() == "Active" ? "qs-badge badge-crowd-low" : (Eval("AccountStatus").ToString() == "Demo" ? "qs-badge bg-indigo-50 text-indigo-700 border border-indigo-200" : "qs-badge badge-crowd-high") %>'>
+                    <span class='<%# Eval("AccountStatus").ToString() == "Active" ? "qs-badge badge-crowd-low" : "qs-badge badge-crowd-high" %>'>
                       <%# HttpUtility.HtmlEncode(Eval("AccountStatus").ToString()) %>
                     </span>
                   </ItemTemplate>

@@ -213,16 +213,6 @@ namespace QueueSense.Admin
             }
         }
 
-        protected void btnImportDummy_Click(object sender, EventArgs e)
-        {
-            int imported, skipped, failed;
-            string report;
-            regi.ImportDummyJsonUsers(Server, 50, app_security.GetSessionString("unm"), out imported, out skipped, out failed, out report);
-            ddlFilter.SelectedValue = "DemoOnly";
-            fillGrid();
-            ShowMsg(Server.HtmlEncode(report), failed > 0 && imported == 0);
-        }
-
         protected void btnDownloadReport_Click(object sender, EventArgs e)
         {
             SqlConnection con = regi.getcon();

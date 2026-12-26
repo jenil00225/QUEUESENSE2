@@ -39,7 +39,7 @@
               <a href="users.aspx" class="text-xs font-semibold text-indigo-600 hover:underline">Manage &rarr;</a>
             </div>
             <p class="text-xs text-slate-500">
-              <asp:Label ID="lblDemoNote" runat="server" Text="Genuine accounts (demo excluded)"></asp:Label>
+              <asp:Label ID="lblDemoNote" runat="server" Text="Active registered accounts"></asp:Label>
             </p>
           </div>
 

@@ -41,7 +41,6 @@ namespace QueueSense.Admin
         void clear()
         {
             txtnm.Text = "";
-            txticon.Text = "";
             txtcap.Text = "";
             drpst.SelectedIndex = 0;
             ViewState["id"] = null;
@@ -67,7 +66,6 @@ namespace QueueSense.Admin
             if (ds.Tables.Count == 0 || ds.Tables[0].Rows.Count == 0) return;
 
             txtnm.Text = ds.Tables[0].Rows[0]["CategoryName"].ToString();
-            txticon.Text = ds.Tables[0].Rows[0]["Icon"].ToString();
             txtcap.Text = ds.Tables[0].Rows[0]["Capacity"].ToString();
             string st = ds.Tables[0].Rows[0]["Status"].ToString().Trim();
             if (drpst.Items.FindByValue(st) != null)
@@ -107,7 +105,6 @@ namespace QueueSense.Admin
         protected void Button1_Click(object sender, EventArgs e)
         {
             string name = (txtnm.Text ?? "").Trim();
-            string icon = (txticon.Text ?? "").Trim();
             string cap = (txtcap.Text ?? "").Trim();
             string status = drpst.SelectedValue == "Inactive" ? "Inactive" : "Active";
             string adminEmail = app_security.GetSessionString("unm");
@@ -126,7 +123,7 @@ namespace QueueSense.Admin
 
             if (Button1.Text == "Save" || Button1.Text == "Save Category")
             {
-                emp.insert(name, icon, cap, "", status);
+                emp.insert(name, "", cap, "", status);
                 app_security.LogAudit("admin", adminEmail, "CategoryCreated", "Category", name, "Created category (" + status + ").");
                 ShowMsg("Category created.", false);
                 clear();
@@ -140,7 +137,7 @@ namespace QueueSense.Admin
                     return;
                 }
                 int id = Convert.ToInt32(ViewState["id"]);
-                emp.update(id, name, icon, cap, "", status);
+                emp.update(id, name, "", cap, "", status);
                 app_security.LogAudit("admin", adminEmail, "CategoryUpdated", "Category", id.ToString(), "Updated category '" + name + "' (" + status + ").");
                 ShowMsg("Category updated.", false);
                 clear();
