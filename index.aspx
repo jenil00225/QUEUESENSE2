@@ -26,10 +26,6 @@
               Reserve digital tokens remotely, check live waiting times across local venues, and receive updates before your turn arrives.
             </p>
           <% } else { %>
-            <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-blue-50 border border-blue-200 text-blue-700 text-xs font-semibold">
-              <span class="pulse-dot pulse-dot-low"></span> Real-Time Queue &amp; Token Platform
-            </div>
-
             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-slate-900 tracking-tight leading-[1.15]">
               Know the wait before you go.
             </h1>
