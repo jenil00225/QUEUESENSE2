@@ -356,29 +356,11 @@ namespace QueueSense
             if (bizId <= 0) { errorMsg = "Session expired. Please sign in again."; return false; }
             if (string.IsNullOrEmpty(currentPlainPassword)) { errorMsg = "Please enter your current password."; return false; }
             if (string.IsNullOrEmpty(newPlainPassword)) { errorMsg = "Please enter a new password."; return false; }
-            if (newPlainPassword != confirmPlainPassword) { errorMsg = "New password and confirm password do not match."; return false; }
-            if (newPlainPassword.Length < 8) { errorMsg = "New password must be at least 8 characters long."; return false; }
-
-            bool hasUpper = false, hasLower = false, hasDigit = false;
-            foreach (char ch in newPlainPassword)
-            {
-                if (char.IsUpper(ch)) hasUpper = true;
-                else if (char.IsLower(ch)) hasLower = true;
-                else if (char.IsDigit(ch)) hasDigit = true;
-            }
-            if (!hasUpper || !hasLower || !hasDigit)
-            {
-                errorMsg = "New password must contain at least one uppercase letter, one lowercase letter, and one number.";
-                return false;
-            }
-            if (currentPlainPassword == newPlainPassword)
-            {
-                errorMsg = "New password must be different from your current password.";
-                return false;
-            }
+            if (string.IsNullOrEmpty(confirmPlainPassword)) { errorMsg = "Please confirm your new password."; return false; }
 
             try
             {
+                // 1. Always verify current password against the database FIRST before checking new-password rules
                 string storedHash = selectBusinessPassword(bizId);
                 if (storedHash == null) { errorMsg = "Business account not found."; return false; }
                 if (!app_security.VerifyPassword(currentPlainPassword, storedHash))
@@ -387,6 +369,29 @@ namespace QueueSense
                     return false;
                 }
 
+                // 2. Validate new password confirmation, strength, and difference from current
+                if (newPlainPassword != confirmPlainPassword) { errorMsg = "New password and confirm password do not match."; return false; }
+                if (newPlainPassword.Length < 8) { errorMsg = "New password must be at least 8 characters long."; return false; }
+
+                bool hasUpper = false, hasLower = false, hasDigit = false;
+                foreach (char ch in newPlainPassword)
+                {
+                    if (char.IsUpper(ch)) hasUpper = true;
+                    else if (char.IsLower(ch)) hasLower = true;
+                    else if (char.IsDigit(ch)) hasDigit = true;
+                }
+                if (!hasUpper || !hasLower || !hasDigit)
+                {
+                    errorMsg = "New password must contain at least one uppercase letter, one lowercase letter, and one number.";
+                    return false;
+                }
+                if (currentPlainPassword == newPlainPassword)
+                {
+                    errorMsg = "New password must be different from your current password.";
+                    return false;
+                }
+
+                // 3. Only update database after ALL checks pass
                 string newHash = app_security.HashPassword(newPlainPassword);
                 if (updateBusinessPassword(bizId, newHash) <= 0)
                 {
