@@ -137,30 +137,6 @@
     </div>
   </section>
 
-  <!-- VALUE METRICS STRIP -->
-  <section class="py-8 bg-slate-50 border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-6">
-        <div class="space-y-1">
-          <div class="text-sm font-bold text-slate-900">Remote Token Booking</div>
-          <p class="text-xs text-slate-500">Claim your place in line before leaving home or office.</p>
-        </div>
-        <div class="space-y-1">
-          <div class="text-sm font-bold text-slate-900">Live Wait Estimation</div>
-          <p class="text-xs text-slate-500">Calculated from active counters and current queue depth.</p>
-        </div>
-        <div class="space-y-1">
-          <div class="text-sm font-bold text-slate-900">Side-by-Side Comparison</div>
-          <p class="text-xs text-slate-500">Compare wait time, distance, crowd level, and ratings.</p>
-        </div>
-        <div class="space-y-1">
-          <div class="text-sm font-bold text-slate-900">Multi-Role Workspace</div>
-          <p class="text-xs text-slate-500">Dedicated portals for visitors, counter staff, and admins.</p>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- CATEGORY DIRECTORY -->
   <section class="py-12 lg:py-16 bg-slate-50">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

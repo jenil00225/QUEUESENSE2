@@ -31,15 +31,6 @@
             <asp:DropDownList ID="ddlCategory" runat="server" AutoPostBack="True" OnSelectedIndexChanged="ddlCategory_SelectedIndexChanged"
               CssClass="bg-white border border-slate-300 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-800 focus:outline-none focus:border-blue-500 shadow-sm"></asp:DropDownList>
           </div>
-
-          <button type="button" id="btnDetectLocation" onclick="requestUserLocation(true)"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 shadow-sm transition-colors">
-            <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
-            </svg>
-            <span id="geoBtnLabel">Detect Location</span>
-          </button>
         </div>
       </div>
 
@@ -305,7 +296,7 @@
       } else if (statusVal === 'denied') {
         setGeoBanner('amber', 'Location permission denied — distance unavailable. Queue & rating comparison still works.');
       } else if (statusVal === 'timeout') {
-        setGeoBanner('amber', 'Location request timed out — click "Detect Location" to try again.');
+        setGeoBanner('amber', 'Location request timed out — refresh the page to try again.');
       } else if (statusVal === 'unavailable') {
         setGeoBanner('amber', 'Location unavailable — distance will not be shown, but queue comparison works normally.');
       } else if (statusVal === 'unsupported') {
@@ -352,7 +343,7 @@
             msg = 'Location permission denied — distance unavailable. Queue & rating comparison still works.';
           } else if (err && err.code === 3) {
             code = 'timeout';
-            msg = 'Location request timed out — click "Detect Location" to try again.';
+            msg = 'Location request timed out — refresh the page to try again.';
           }
           if (latEl) latEl.value = '';
           if (lngEl) lngEl.value = '';

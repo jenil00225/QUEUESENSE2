@@ -180,10 +180,10 @@
           <div class="overflow-x-auto">
             <asp:GridView ID="GridViewCrowd" runat="server" AutoGenerateColumns="False" GridLines="None" CssClass="qs-table">
               <Columns>
-                <asp:TemplateField HeaderText="ID">
+                <asp:TemplateField HeaderText="#">
                   <ItemStyle CssClass="qs-mono text-slate-500" />
                   <ItemTemplate>
-                    <asp:Label ID="lblCId" runat="server" Text='<%# Eval("Id") %>'></asp:Label>
+                    <asp:Label ID="lblCId" runat="server" Text='<%# Container.DataItemIndex + 1 %>'></asp:Label>
                   </ItemTemplate>
                 </asp:TemplateField>
 
