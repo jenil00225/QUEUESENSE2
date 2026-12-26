@@ -20,8 +20,12 @@ namespace QueueSense.Business
         protected global::System.Web.UI.WebControls.TextBox txtcap;
         protected global::System.Web.UI.WebControls.TextBox txtopen;
         protected global::System.Web.UI.WebControls.TextBox txtclose;
-        protected global::System.Web.UI.WebControls.TextBox txtpass;
         protected global::System.Web.UI.WebControls.Button Button1;
         protected global::System.Web.UI.WebControls.Label lblMsg;
+        protected global::System.Web.UI.WebControls.TextBox txtCurrentPassword;
+        protected global::System.Web.UI.WebControls.TextBox txtNewPassword;
+        protected global::System.Web.UI.WebControls.TextBox txtConfirmPassword;
+        protected global::System.Web.UI.WebControls.Button btnChangePassword;
+        protected global::System.Web.UI.WebControls.Label lblPwdMsg;
     }
 }

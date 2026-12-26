@@ -72,7 +72,7 @@
               <asp:TextBox ID="txtaddr" runat="server" placeholder="Street address and city" CssClass="qs-input"></asp:TextBox>
             </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label class="qs-label">Hall Capacity</label>
                 <asp:TextBox ID="txtcap" runat="server" placeholder="50" CssClass="qs-input tabular-nums"></asp:TextBox>
@@ -85,15 +85,41 @@
                 <label class="qs-label">Closing Time</label>
                 <asp:TextBox ID="txtclose" runat="server" placeholder="08:00 PM" CssClass="qs-input"></asp:TextBox>
               </div>
-              <div>
-                <label class="qs-label">New Password (optional)</label>
-                <asp:TextBox ID="txtpass" runat="server" TextMode="Password" placeholder="Leave blank to keep current" CssClass="qs-input"></asp:TextBox>
-              </div>
             </div>
 
             <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
               <asp:Label ID="lblMsg" runat="server" CssClass="text-xs font-semibold text-teal-700"></asp:Label>
               <asp:Button ID="Button1" runat="server" Text="Save Facility Profile" OnClick="Button1_Click" CssClass="qs-btn qs-btn-secondary py-2 px-5 text-xs" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Dedicated Change Password Section -->
+        <div class="qs-panel p-5 sm:p-6 space-y-5">
+          <div class="border-b border-slate-100 pb-3">
+            <h3 class="text-sm sm:text-base font-bold text-slate-900">Change Password</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Verify your current password to set a new one. Minimum 8 characters with uppercase, lowercase, and a number.</p>
+          </div>
+
+          <div class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label class="qs-label">Current Password</label>
+                <asp:TextBox ID="txtCurrentPassword" runat="server" TextMode="Password" autocomplete="current-password" placeholder="Enter current password" CssClass="qs-input"></asp:TextBox>
+              </div>
+              <div>
+                <label class="qs-label">New Password</label>
+                <asp:TextBox ID="txtNewPassword" runat="server" TextMode="Password" autocomplete="new-password" placeholder="Enter new password" CssClass="qs-input"></asp:TextBox>
+              </div>
+              <div>
+                <label class="qs-label">Confirm New Password</label>
+                <asp:TextBox ID="txtConfirmPassword" runat="server" TextMode="Password" autocomplete="new-password" placeholder="Re-enter new password" CssClass="qs-input"></asp:TextBox>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <asp:Label ID="lblPwdMsg" runat="server" CssClass="text-xs font-semibold text-teal-700"></asp:Label>
+              <asp:Button ID="btnChangePassword" runat="server" Text="Update Password" OnClick="btnChangePassword_Click" CssClass="qs-btn qs-btn-primary py-2 px-5 text-xs" />
             </div>
           </div>
         </div>

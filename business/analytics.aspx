@@ -22,7 +22,7 @@
       <header class="h-16 px-4 sm:px-6 bg-white border-b border-slate-200 flex items-center justify-between gap-3 sticky top-0 z-30">
         <div class="min-w-0">
           <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">Operations Analytics &amp; Reports</h1>
-          <p class="text-xs text-slate-500 hidden sm:block">Daily/monthly throughput, Online vs Walk-in mix, wait time, and category benchmarks</p>
+          <p class="text-xs text-slate-500 hidden sm:block">Live SQL Server metrics: throughput, daily trends, peak hours, wait time, and category benchmarks</p>
         </div>
 
         <asp:LinkButton ID="btnRefresh" runat="server" OnClick="btnRefresh_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs shrink-0">
@@ -33,63 +33,68 @@
       <main class="p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6">
 
         <!-- Date Range Filter Bar -->
-        <div class="qs-panel p-4 flex flex-wrap items-end justify-between gap-4">
-          <div class="flex flex-wrap items-end gap-3">
-            <div>
-              <label class="qs-label">From Date</label>
-              <asp:TextBox ID="txtFromDate" runat="server" TextMode="Date" CssClass="qs-input py-1.5 text-xs"></asp:TextBox>
+        <div class="qs-panel p-4 space-y-3">
+          <div class="flex flex-wrap items-end justify-between gap-4">
+            <div class="flex flex-wrap items-end gap-3">
+              <div>
+                <label class="qs-label">From Date</label>
+                <asp:TextBox ID="txtFromDate" runat="server" TextMode="Date" CssClass="qs-input py-1.5 text-xs"></asp:TextBox>
+              </div>
+              <div>
+                <label class="qs-label">To Date</label>
+                <asp:TextBox ID="txtToDate" runat="server" TextMode="Date" CssClass="qs-input py-1.5 text-xs"></asp:TextBox>
+              </div>
+              <asp:Button ID="btnApplyRange" runat="server" Text="Apply Range" OnClick="btnApplyRange_Click" CssClass="qs-btn qs-btn-secondary py-2 px-4 text-xs" />
             </div>
-            <div>
-              <label class="qs-label">To Date</label>
-              <asp:TextBox ID="txtToDate" runat="server" TextMode="Date" CssClass="qs-input py-1.5 text-xs"></asp:TextBox>
+            <div class="flex flex-wrap items-center gap-2">
+              <asp:Button ID="btnTodayPreset" runat="server" Text="Today" OnClick="btnTodayPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+              <asp:Button ID="btnWeekPreset" runat="server" Text="Last 7 Days" OnClick="btnWeekPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+              <asp:Button ID="btnMonthPreset" runat="server" Text="Last 30 Days" OnClick="btnMonthPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
+              <asp:Button ID="btnThisMonthPreset" runat="server" Text="This Month" OnClick="btnThisMonthPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
             </div>
-            <asp:Button ID="btnApplyRange" runat="server" Text="Apply Range" OnClick="btnApplyRange_Click" CssClass="qs-btn qs-btn-secondary py-2 px-4 text-xs" />
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <asp:Button ID="btnTodayPreset" runat="server" Text="Today" OnClick="btnTodayPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
-            <asp:Button ID="btnMonthPreset" runat="server" Text="Last 30 Days" OnClick="btnMonthPreset_Click" CssClass="qs-btn qs-btn-outline py-1.5 px-3 text-xs" />
-          </div>
+          <asp:Label ID="lblFilterMsg" runat="server" CssClass="text-xs font-semibold text-red-600 block"></asp:Label>
         </div>
 
         <!-- KPI Summary -->
         <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="qs-panel p-4 sm:p-5 space-y-1.5">
-            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Tokens</span>
+            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Total Queue Tokens</span>
             <div class="text-2xl font-bold text-slate-900 tabular-nums">
               <asp:Label ID="lblTotalTokens" runat="server" Text="0"></asp:Label>
             </div>
             <p class="text-xs text-slate-500">
-              <asp:Label ID="lblTokenBreakdown" runat="server" Text="0 Completed • 0 Waiting • 0 Serving"></asp:Label>
+              <asp:Label ID="lblTokenBreakdown" runat="server" Text="0 Active • 0 Completed • 0 Cancelled"></asp:Label>
             </p>
           </div>
 
           <div class="qs-panel p-4 sm:p-5 space-y-1.5">
-            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Online vs Walk-In</span>
+            <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Services &amp; Counters</span>
             <div class="text-lg sm:text-xl font-bold text-blue-700 tabular-nums">
-              <asp:Label ID="lblOnlineWalkin" runat="server" Text="0 / 0"></asp:Label>
+              <asp:Label ID="lblServicesCounters" runat="server" Text="0 / 0"></asp:Label>
             </div>
             <p class="text-xs text-slate-500">
-              Skipped / Cancelled: <asp:Label ID="lblSkippedCancelled" runat="server" Text="0 / 0"></asp:Label>
+              <asp:Label ID="lblOnlineWalkin" runat="server" Text="0 Online / 0 Walk-in"></asp:Label>
             </p>
           </div>
 
           <div class="qs-panel p-4 sm:p-5 space-y-1.5">
             <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Avg Wait &amp; Completion</span>
             <div class="text-2xl font-bold text-emerald-700 tabular-nums">
-              <asp:Label ID="lblAvgWait" runat="server" Text="0 min"></asp:Label>
+              <asp:Label ID="lblAvgWait" runat="server" Text="N/A"></asp:Label>
             </div>
             <p class="text-xs text-slate-500">
-              Completion: <asp:Label ID="lblCompletionRate" runat="server" Text="0%"></asp:Label> &bull; <asp:Label ID="lblCountersCount" runat="server" Text="0 Counters"></asp:Label>
+              Completion: <asp:Label ID="lblCompletionRate" runat="server" Text="N/A"></asp:Label> &bull; Skipped: <asp:Label ID="lblSkippedCount" runat="server" Text="0"></asp:Label>
             </p>
           </div>
 
           <div class="qs-panel p-4 sm:p-5 space-y-1.5">
             <span class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Rating &amp; Crowd</span>
             <div class="text-2xl font-bold text-amber-600 tabular-nums">
-              <asp:Label ID="lblAvgRating" runat="server" Text="0.0 ★"></asp:Label>
+              <asp:Label ID="lblAvgRating" runat="server" Text="N/A"></asp:Label>
             </div>
             <p class="text-xs text-slate-500">
-              <asp:Label ID="lblReviewCount" runat="server" Text="0 Reviews"></asp:Label> &bull; <asp:Label ID="lblCrowdLevel" runat="server" Text="-"></asp:Label> (<asp:Label ID="lblOccupancy" runat="server" Text="0 / 0"></asp:Label>)
+              <asp:Label ID="lblReviewCount" runat="server" Text="0 Reviews"></asp:Label> &bull; <asp:Label ID="lblCrowdLevel" runat="server" Text="Unavailable"></asp:Label> (<asp:Label ID="lblOccupancy" runat="server" Text="-"></asp:Label>)
             </p>
           </div>
         </div>
@@ -107,17 +112,17 @@
                 <asp:Label ID="lblTopService" runat="server" Text="No Data Yet"></asp:Label>
               </h4>
               <p class="text-xs text-slate-300">
-                <asp:Label ID="lblTopServiceSub" runat="server" Text="Book or manage queue tokens to see demand."></asp:Label>
+                <asp:Label ID="lblTopServiceSub" runat="server" Text="No queue tokens recorded in this range."></asp:Label>
               </p>
             </div>
 
             <div class="p-4 rounded-lg bg-slate-800/70 border border-slate-700/80 space-y-1">
-              <span class="text-teal-300 text-[11px] font-semibold uppercase tracking-wider">Queue Throughput</span>
+              <span class="text-teal-300 text-[11px] font-semibold uppercase tracking-wider">Peak Queue Hour</span>
               <h4 class="text-base font-bold text-white">
-                <asp:Label ID="lblQueueAdvice" runat="server" Text="Queue Balanced"></asp:Label>
+                <asp:Label ID="lblPeakHour" runat="server" Text="N/A"></asp:Label>
               </h4>
               <p class="text-xs text-slate-300">
-                <asp:Label ID="lblQueueAdviceSub" runat="server" Text="Waiting tokens are within normal counter capacity."></asp:Label>
+                <asp:Label ID="lblQueueAdviceSub" runat="server" Text="No active waiting tokens in this range."></asp:Label>
               </p>
             </div>
 
@@ -133,15 +138,47 @@
           </div>
         </div>
 
-        <!-- Charts -->
+        <!-- Daily Trend & Peak Hours Charts -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="qs-panel p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900">Daily Queue &amp; Completion Trend</h3>
+              <span class="text-xs text-slate-500">Total vs Completed</span>
+            </div>
+            <div class="h-64 w-full relative">
+              <canvas id="analyticsDailyChart"></canvas>
+              <div id="emptyDailyMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 bg-slate-50/70 rounded-lg">
+                No daily queue records found for the selected date range.
+              </div>
+            </div>
+          </div>
+
+          <div class="qs-panel p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between">
+              <h3 class="font-bold text-sm text-slate-900">Peak Queue Hours</h3>
+              <span class="text-xs text-slate-500">By hour of day</span>
+            </div>
+            <div class="h-64 w-full relative">
+              <canvas id="analyticsHourlyChart"></canvas>
+              <div id="emptyHourlyMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 bg-slate-50/70 rounded-lg">
+                No hourly activity recorded for the selected date range.
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Status & Service Charts -->
         <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div class="qs-panel p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between">
               <h3 class="font-bold text-sm text-slate-900">Token Status Breakdown</h3>
               <span class="text-xs text-slate-500">Selected range</span>
             </div>
-            <div class="h-64 w-full">
+            <div class="h-64 w-full relative">
               <canvas id="analyticsStatusChart"></canvas>
+              <div id="emptyStatusMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 bg-slate-50/70 rounded-lg">
+                No token records found for the selected date range.
+              </div>
             </div>
           </div>
 
@@ -150,8 +187,11 @@
               <h3 class="font-bold text-sm text-slate-900">Service-Wise Token Volume</h3>
               <span class="text-xs text-slate-500">By service desk</span>
             </div>
-            <div class="h-64 w-full">
+            <div class="h-64 w-full relative">
               <canvas id="analyticsServicesChart"></canvas>
+              <div id="emptyServiceMsg" class="hidden absolute inset-0 flex items-center justify-center text-xs text-slate-500 bg-slate-50/70 rounded-lg">
+                No service token volume found for the selected date range.
+              </div>
             </div>
           </div>
         </div>
@@ -171,11 +211,35 @@
                 <asp:BoundField DataField="WaitingCount" HeaderText="Waiting" ItemStyle-CssClass="font-semibold text-amber-700 tabular-nums" />
                 <asp:BoundField DataField="ServingCount" HeaderText="Serving" ItemStyle-CssClass="font-semibold text-teal-700 tabular-nums" />
                 <asp:BoundField DataField="CompletedCount" HeaderText="Completed" ItemStyle-CssClass="font-semibold text-emerald-700 tabular-nums" />
+                <asp:BoundField DataField="CancelledCount" HeaderText="Cancelled" ItemStyle-CssClass="font-semibold text-red-600 tabular-nums" />
               </Columns>
               <EmptyDataTemplate>
                 <div class="py-10 text-center text-slate-500 text-xs">
                   No queue token history found for the selected date range.
                 </div>
+              </EmptyDataTemplate>
+            </asp:GridView>
+          </div>
+        </div>
+
+        <!-- Recent Customer Activity Table -->
+        <div class="qs-panel overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200">
+            <h3 class="font-bold text-sm text-slate-900">Recent Customer Activity</h3>
+            <p class="text-xs text-slate-500 mt-0.5">Latest queue tokens recorded in the selected date range (up to 25 rows)</p>
+          </div>
+          <div class="overflow-x-auto">
+            <asp:GridView ID="GridViewRecentActivity" runat="server" AutoGenerateColumns="False" GridLines="None" CssClass="qs-table">
+              <Columns>
+                <asp:BoundField DataField="TokenNumber" HeaderText="Token #" ItemStyle-CssClass="font-mono font-semibold text-slate-900" />
+                <asp:BoundField DataField="CustomerName" HeaderText="Customer" ItemStyle-CssClass="font-medium text-slate-800" />
+                <asp:BoundField DataField="ServiceName" HeaderText="Service" />
+                <asp:BoundField DataField="QueueType" HeaderText="Type" />
+                <asp:BoundField DataField="Status" HeaderText="Status" ItemStyle-CssClass="font-semibold" />
+                <asp:BoundField DataField="CreatedAt" HeaderText="Created" DataFormatString="{0:dd MMM yyyy HH:mm}" ItemStyle-CssClass="tabular-nums text-slate-600" />
+              </Columns>
+              <EmptyDataTemplate>
+                <div class="py-8 text-center text-slate-500 text-xs">No customer token activity found in the selected date range.</div>
               </EmptyDataTemplate>
             </asp:GridView>
           </div>
@@ -195,7 +259,14 @@
                 <asp:BoundField DataField="Capacity" HeaderText="Capacity" ItemStyle-CssClass="tabular-nums" />
                 <asp:BoundField DataField="TotalTokens" HeaderText="Total Tokens" ItemStyle-CssClass="font-bold text-blue-600 tabular-nums" />
                 <asp:BoundField DataField="WaitingTokens" HeaderText="Currently Waiting" ItemStyle-CssClass="tabular-nums text-amber-700 font-semibold" />
-                <asp:BoundField DataField="AvgRating" HeaderText="Avg Rating" DataFormatString="{0:0.0} ★" ItemStyle-CssClass="tabular-nums text-amber-600 font-semibold" />
+                <asp:TemplateField HeaderText="Avg Rating">
+                  <ItemTemplate>
+                    <%# (Eval("ReviewCount") != DBNull.Value && Convert.ToInt32(Eval("ReviewCount")) > 0 && Eval("AvgRating") != DBNull.Value)
+                        ? string.Format("{0:0.0} ★ ({1})", Eval("AvgRating"), Eval("ReviewCount"))
+                        : "N/A" %>
+                  </ItemTemplate>
+                  <ItemStyle CssClass="tabular-nums text-amber-600 font-semibold" />
+                </asp:TemplateField>
               </Columns>
               <EmptyDataTemplate>
                 <div class="py-8 text-center text-slate-500 text-xs">No active category peer records found.</div>
@@ -216,12 +287,90 @@
       }
 
       const statusData = <%= StatusChartJson %>;
+      const statusTotal = statusData.reduce((a, b) => a + b, 0);
       const serviceLabels = <%= ServiceLabelsJson %>;
       const serviceCounts = <%= ServiceCountsJson %>;
+      const dailyLabels = <%= DailyLabelsJson %>;
+      const dailyTotals = <%= DailyTotalsJson %>;
+      const dailyCompleted = <%= DailyCompletedJson %>;
+      const hourlyLabels = <%= HourlyLabelsJson %>;
+      const hourlyCounts = <%= HourlyCountsJson %>;
 
-      const ctxStatus = document.getElementById('analyticsStatusChart');
-      if (ctxStatus && typeof Chart !== 'undefined') {
-        new Chart(ctxStatus, {
+      const showEmpty = (canvasId, msgId) => {
+        const c = document.getElementById(canvasId);
+        const m = document.getElementById(msgId);
+        if (c) c.classList.add('hidden');
+        if (m) m.classList.remove('hidden');
+      };
+
+      if (dailyLabels.length === 0) {
+        showEmpty('analyticsDailyChart', 'emptyDailyMsg');
+      } else if (typeof Chart !== 'undefined') {
+        new Chart(document.getElementById('analyticsDailyChart'), {
+          type: 'line',
+          data: {
+            labels: dailyLabels,
+            datasets: [
+              {
+                label: 'Total Tokens',
+                data: dailyTotals,
+                borderColor: '#2563EB',
+                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                fill: true,
+                tension: 0.25
+              },
+              {
+                label: 'Completed',
+                data: dailyCompleted,
+                borderColor: '#16A34A',
+                backgroundColor: 'rgba(22, 163, 74, 0.08)',
+                fill: false,
+                tension: 0.25
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: '#64748B' }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
+            },
+            plugins: { legend: { position: 'bottom', labels: { color: '#334155', boxWidth: 12 } } }
+          }
+        });
+      }
+
+      if (hourlyLabels.length === 0) {
+        showEmpty('analyticsHourlyChart', 'emptyHourlyMsg');
+      } else if (typeof Chart !== 'undefined') {
+        new Chart(document.getElementById('analyticsHourlyChart'), {
+          type: 'bar',
+          data: {
+            labels: hourlyLabels,
+            datasets: [{
+              label: 'Tokens',
+              data: hourlyCounts,
+              backgroundColor: '#0D9488',
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+              x: { ticks: { color: '#64748B' }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
+            },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
+
+      if (statusTotal === 0) {
+        showEmpty('analyticsStatusChart', 'emptyStatusMsg');
+      } else if (typeof Chart !== 'undefined') {
+        new Chart(document.getElementById('analyticsStatusChart'), {
           type: 'doughnut',
           data: {
             labels: ['Waiting', 'Serving', 'Completed', 'Skipped', 'Cancelled'],
@@ -240,15 +389,16 @@
         });
       }
 
-      const ctxSvc = document.getElementById('analyticsServicesChart');
-      if (ctxSvc && typeof Chart !== 'undefined') {
-        new Chart(ctxSvc, {
+      if (serviceLabels.length === 0) {
+        showEmpty('analyticsServicesChart', 'emptyServiceMsg');
+      } else if (typeof Chart !== 'undefined') {
+        new Chart(document.getElementById('analyticsServicesChart'), {
           type: 'bar',
           data: {
-            labels: serviceLabels.length ? serviceLabels : ['No Services'],
+            labels: serviceLabels,
             datasets: [{
               label: 'Tokens',
-              data: serviceCounts.length ? serviceCounts : [0],
+              data: serviceCounts,
               backgroundColor: '#2563EB',
               borderRadius: 6
             }]
@@ -258,7 +408,7 @@
             maintainAspectRatio: false,
             scales: {
               x: { ticks: { color: '#64748B' }, grid: { display: false } },
-              y: { beginAtZero: true, ticks: { color: '#64748B', stepSize: 1 }, grid: { color: '#F1F5F9' } }
+              y: { beginAtZero: true, ticks: { color: '#64748B', precision: 0 }, grid: { color: '#F1F5F9' } }
             },
             plugins: { legend: { display: false } }
           }

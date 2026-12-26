@@ -109,7 +109,9 @@ namespace QueueSense.Business
                 txtcap.Text = r["Capacity"].ToString();
                 txtopen.Text = r["OpenTime"].ToString();
                 txtclose.Text = r["CloseTime"].ToString();
-                txtpass.Text = "";
+                txtCurrentPassword.Text = "";
+                txtNewPassword.Text = "";
+                txtConfirmPassword.Text = "";
 
                 string imgPath = r["Image"].ToString();
                 ViewState["img"] = imgPath;
@@ -153,14 +155,6 @@ namespace QueueSense.Business
                 return;
             }
 
-            string newPass = (txtpass.Text ?? "").Trim();
-            if (newPass != "" && newPass.Length < 6)
-            {
-                lblMsg.Text = "If changing password, new password must be at least 6 characters.";
-                lblMsg.ForeColor = System.Drawing.Color.Red;
-                return;
-            }
-
             if (!imageUpload()) return;
             if (fnm == "" && ViewState["img"] != null)
             {
@@ -179,7 +173,7 @@ namespace QueueSense.Business
                 capVal.ToString(),
                 txtopen.Text.Trim(),
                 txtclose.Text.Trim(),
-                newPass,
+                "",
                 fnm,
                 out errorMsg))
             {
@@ -195,6 +189,41 @@ namespace QueueSense.Business
             {
                 lblMsg.ForeColor = System.Drawing.Color.Red;
                 lblMsg.Text = Server.HtmlEncode(errorMsg);
+            }
+        }
+
+        protected void btnChangePassword_Click(object sender, EventArgs e)
+        {
+            startcon();
+            lblPwdMsg.Text = "";
+            int bid = app_security.GetSessionId("bid");
+            string currentPwd = txtCurrentPassword.Text ?? "";
+            string newPwd = txtNewPassword.Text ?? "";
+            string confirmPwd = txtConfirmPassword.Text ?? "";
+
+            // Never echo password values back in the response
+            txtCurrentPassword.Text = "";
+            txtNewPassword.Text = "";
+            txtConfirmPassword.Text = "";
+
+            if (bid <= 0)
+            {
+                lblPwdMsg.ForeColor = System.Drawing.Color.Red;
+                lblPwdMsg.Text = "Session expired. Please sign in again.";
+                return;
+            }
+
+            string errorMsg;
+            if (emp.ChangeBusinessPassword(bid, currentPwd, newPwd, confirmPwd, out errorMsg))
+            {
+                app_security.LogAudit("business", app_security.GetSessionString("unm"), "BusinessPasswordChanged", "Business", bid.ToString(), "Changed account password.");
+                lblPwdMsg.ForeColor = System.Drawing.Color.Teal;
+                lblPwdMsg.Text = "Password updated successfully.";
+            }
+            else
+            {
+                lblPwdMsg.ForeColor = System.Drawing.Color.Red;
+                lblPwdMsg.Text = Server.HtmlEncode(errorMsg);
             }
         }
     }
